@@ -4,10 +4,11 @@
  * Owner: Person C (Command).
  */
 
-import React, { useEffect, useRef, useMemo } from 'react';
+import React, { useEffect, useRef, useMemo, useState, useCallback } from 'react';
 import maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { buildMapStyle } from '../map/mapStyle.js';
+import { buildCommsTopology, buildEmergencyHops, interpolatePath } from '../map/commsNetwork.js';
 import roadsGeojsonRaw from '../../../../scenario/roads.geojson?raw';
 import vehiclesData from '../../../../scenario/vehicles.json';
 import { ageText, formatTime } from '../api/client.js';
@@ -36,6 +37,8 @@ const DASH_ARRAY_SEQUENCE = [
 ];
 
 const ANIMATED_DASH_LAYERS = [
+  'comms-lines',
+  'emergency-line',
   'route-line',
   'tasks-lines',
   'roads-unconfirmed-closure',
@@ -55,7 +58,7 @@ export default function MapPanel({
   tasks = [],
   events = [],
   asOf = null,
-  visibleLayers = new Set(['Roads', 'Camps', 'Depots', 'Volunteers', 'Routes', 'Tasks']),
+  visibleLayers = new Set(['Roads', 'Camps', 'Depots', 'Volunteers', 'Routes', 'Tasks', 'Comms']),
   selectedCampId = null,
   onSelectCamp,
   activeRoute = null,
@@ -69,6 +72,22 @@ export default function MapPanel({
   const taskMarkersRef = useRef([]);
   const volunteerMarkersRef = useRef([]);
   const routeMarkerRef = useRef(null);
+  const relayMarkerVol2Ref = useRef(null);
+  const relayMarkerDepot2Ref = useRef(null);
+  const coordinatorSuccessMarkerRef = useRef(null);
+  const commsProgressMapRef = useRef({});
+  const emergencyAnimRef = useRef({
+    active: false,
+    startTime: 0,
+    durationMs: 4200,
+    delivered: false,
+  });
+
+  const [emergencyDelivery, setEmergencyDelivery] = useState({
+    active: false,
+    delivered: false,
+    timestamp: null,
+  });
 
   // Normalize active route object (handles both full route response and legacy path)
   const currentRoute = useMemo(() => {
@@ -85,6 +104,59 @@ export default function MapPanel({
   const effectiveDepots = useMemo(() => {
     return depots && depots.length > 0 ? depots : (depotsFixture.depots || []);
   }, [depots]);
+
+  // Volunteers resolution for communication mesh
+  const effectiveVolunteers = useMemo(() => {
+    const volEvents = (events || []).filter((e) => e.type === 'volunteer_location');
+    const latestVol = {};
+    volEvents.forEach((ev) => {
+      const vid = ev.author_id || ev.subject;
+      if (!vid) return;
+      if (!latestVol[vid] || (ev.seq && ev.seq > (latestVol[vid].seq || 0))) {
+        latestVol[vid] = ev;
+      }
+    });
+    const active = Object.values(latestVol);
+    if (active.length > 0) return active;
+    return [
+      { id: 'vol-01', author_id: 'vol-01', name: 'Volunteer 01', location: { lng: 74.88, lat: 12.94 } },
+      { id: 'vol-02', author_id: 'vol-02', name: 'Volunteer 02', location: { lng: 74.92, lat: 12.93 } },
+      { id: 'vol-03', author_id: 'vol-03', name: 'Volunteer 03', location: { lng: 74.87, lat: 12.87 } },
+    ];
+  }, [events]);
+
+  // Build curved communication topology connecting camps, depots, volunteers, coordinator
+  const commsTopology = useMemo(() => {
+    return buildCommsTopology(effectiveCamps, effectiveDepots, effectiveVolunteers);
+  }, [effectiveCamps, effectiveDepots, effectiveVolunteers]);
+
+  // Build multi-hop emergency path (Camp D -> Vol 02 -> Depot 2 -> Coordinator)
+  const emergencyHops = useMemo(() => {
+    return buildEmergencyHops(commsTopology.nodes);
+  }, [commsTopology.nodes]);
+
+  // Trigger Emergency Message Animation (Requirement 4)
+  const triggerEmergencyAnimation = useCallback(() => {
+    emergencyAnimRef.current = {
+      active: true,
+      startTime: performance.now(),
+      durationMs: 4200,
+      delivered: false,
+    };
+    setEmergencyDelivery({
+      active: true,
+      delivered: false,
+      timestamp: Date.now(),
+    });
+  }, []);
+
+  // Automatically demonstrate emergency transmission on load
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      triggerEmergencyAnimation();
+    }, 2000);
+    return () => clearTimeout(timer);
+  }, [triggerEmergencyAnimation]);
 
   // Initialize MapLibre
   useEffect(() => {
@@ -221,6 +293,109 @@ export default function MapPanel({
           },
         });
       }
+
+      // 4. Communication Curved Dotted Lines Source & Layers (Requirements 1, 2, 3)
+      if (!map.getSource('comms-lines-source')) {
+        map.addSource('comms-lines-source', {
+          type: 'geojson',
+          data: { type: 'FeatureCollection', features: [] },
+        });
+
+        // Communication Path Soft Glow
+        map.addLayer({
+          id: 'comms-lines-glow',
+          type: 'line',
+          source: 'comms-lines-source',
+          layout: { 'line-join': 'round', 'line-cap': 'round' },
+          paint: {
+            'line-width': 5.5,
+            'line-color': ['get', 'color'],
+            'line-opacity': 0.22,
+          },
+        });
+
+        // Communication Path Dashed Line
+        map.addLayer({
+          id: 'comms-lines',
+          type: 'line',
+          source: 'comms-lines-source',
+          layout: { 'line-join': 'round', 'line-cap': 'round' },
+          paint: {
+            'line-width': 2.6,
+            'line-color': ['get', 'color'],
+            'line-dasharray': [0, 3, 0.5, 2.5],
+            'line-opacity': 0.95,
+          },
+        });
+      }
+
+      // 5. Emergency Dynamic Multi-hop Path Layer (Requirement 4)
+      if (!map.getSource('emergency-line-source')) {
+        map.addSource('emergency-line-source', {
+          type: 'geojson',
+          data: { type: 'FeatureCollection', features: [] },
+        });
+
+        map.addLayer({
+          id: 'emergency-line-glow',
+          type: 'line',
+          source: 'emergency-line-source',
+          layout: { 'line-join': 'round', 'line-cap': 'round' },
+          paint: {
+            'line-width': 8,
+            'line-color': ['get', 'color'],
+            'line-opacity': 0.35,
+          },
+        });
+
+        map.addLayer({
+          id: 'emergency-line',
+          type: 'line',
+          source: 'emergency-line-source',
+          layout: { 'line-join': 'round', 'line-cap': 'round' },
+          paint: {
+            'line-width': 3.6,
+            'line-color': ['get', 'color'],
+            'line-dasharray': [2, 2],
+            'line-opacity': 1.0,
+          },
+        });
+      }
+
+      // 6. Moving Dots Packet Particles Source & Layer (Requirement 2 & 5)
+      if (!map.getSource('comms-packets-source')) {
+        map.addSource('comms-packets-source', {
+          type: 'geojson',
+          data: { type: 'FeatureCollection', features: [] },
+        });
+
+        // Outer halo glow circle for moving signal packets
+        map.addLayer({
+          id: 'comms-packets-glow',
+          type: 'circle',
+          source: 'comms-packets-source',
+          paint: {
+            'circle-radius': ['get', 'glowRadius'],
+            'circle-color': ['get', 'color'],
+            'circle-opacity': 0.45,
+            'circle-blur': 0.3,
+          },
+        });
+
+        // Crisp inner circle for moving signal packets
+        map.addLayer({
+          id: 'comms-packets-core',
+          type: 'circle',
+          source: 'comms-packets-source',
+          paint: {
+            'circle-radius': ['get', 'coreRadius'],
+            'circle-color': ['get', 'color'],
+            'circle-stroke-width': 1.5,
+            'circle-stroke-color': '#ffffff',
+            'circle-opacity': 1.0,
+          },
+        });
+      }
     });
 
     return () => {
@@ -230,6 +405,9 @@ export default function MapPanel({
       taskMarkersRef.current.forEach((m) => m.remove());
       volunteerMarkersRef.current.forEach((m) => m.remove());
       if (routeMarkerRef.current) routeMarkerRef.current.remove();
+      if (relayMarkerVol2Ref.current) relayMarkerVol2Ref.current.remove();
+      if (relayMarkerDepot2Ref.current) relayMarkerDepot2Ref.current.remove();
+      if (coordinatorSuccessMarkerRef.current) coordinatorSuccessMarkerRef.current.remove();
       map.remove();
       mapRef.current = null;
     };
@@ -327,6 +505,40 @@ export default function MapPanel({
     }
   }, [roadsState]);
 
+  // Update Communication Lines Source when topology updates
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+
+    const updateComms = () => {
+      if (!map.isStyleLoaded() || !map.getSource('comms-lines-source')) return;
+
+      const lineFeatures = commsTopology.links.map((link) => ({
+        type: 'Feature',
+        geometry: {
+          type: 'LineString',
+          coordinates: link.coords,
+        },
+        properties: {
+          id: link.id,
+          color: link.color,
+          status: link.status,
+        },
+      }));
+
+      map.getSource('comms-lines-source').setData({
+        type: 'FeatureCollection',
+        features: lineFeatures,
+      });
+    };
+
+    if (map.loaded()) {
+      updateComms();
+    } else {
+      map.once('load', updateComms);
+    }
+  }, [commsTopology]);
+
   // Handle Layer Visibility Toggles for MapLibre Line Layers & HTML Markers (Task 6)
   useEffect(() => {
     const map = mapRef.current;
@@ -356,6 +568,11 @@ export default function MapPanel({
       m.getElement().style.display = visibleLayers.has('Tasks') ? '' : 'none';
     });
 
+    const commsVis = visibleLayers.has('Comms') ? 'visible' : 'none';
+    ['comms-lines-glow', 'comms-lines', 'comms-packets-glow', 'comms-packets-core', 'emergency-line-glow', 'emergency-line'].forEach((id) => {
+      if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', commsVis);
+    });
+
     campMarkersRef.current.forEach((m) => {
       m.getElement().style.display = visibleLayers.has('Camps') ? '' : 'none';
     });
@@ -369,8 +586,75 @@ export default function MapPanel({
     });
   }, [visibleLayers]);
 
-  // Continuous Animated Dashed Lines (Marching Ants / Moving Dotted Lines)
-  // Seamlessly animates: route-line, tasks-lines, roads-unconfirmed-closure, roads-unknown
+  // Setup Relay Highlight Markers (Requirement 4.3 & 4.4)
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+
+    if (relayMarkerVol2Ref.current) relayMarkerVol2Ref.current.remove();
+    if (relayMarkerDepot2Ref.current) relayMarkerDepot2Ref.current.remove();
+    if (coordinatorSuccessMarkerRef.current) coordinatorSuccessMarkerRef.current.remove();
+
+    // Volunteer 02 Relay Highlight
+    const elVol2 = document.createElement('div');
+    elVol2.className = 'pointer-events-none select-none z-50';
+    elVol2.style.display = 'none';
+    elVol2.innerHTML = `
+      <div class="relative flex flex-col items-center">
+        <div class="px-2 py-0.5 rounded bg-[#f97316] text-white text-[10px] font-bold shadow-xl flex items-center gap-1.5 whitespace-nowrap mb-1">
+          <span class="w-2 h-2 rounded-full bg-white animate-ping"></span>
+          <span>⚡ RELAY: Volunteer 02</span>
+        </div>
+        <div class="w-12 h-12 rounded-full border-2 border-dashed border-[#f97316] animate-spin opacity-80 absolute -bottom-6"></div>
+      </div>
+    `;
+    relayMarkerVol2Ref.current = new maplibregl.Marker({ element: elVol2, anchor: 'bottom' })
+      .setLngLat(commsTopology.nodes.vol2)
+      .addTo(map);
+
+    // Depot 2 Relay Highlight
+    const elDepot2 = document.createElement('div');
+    elDepot2.className = 'pointer-events-none select-none z-50';
+    elDepot2.style.display = 'none';
+    elDepot2.innerHTML = `
+      <div class="relative flex flex-col items-center">
+        <div class="px-2 py-0.5 rounded bg-[#f97316] text-white text-[10px] font-bold shadow-xl flex items-center gap-1.5 whitespace-nowrap mb-1">
+          <span class="w-2 h-2 rounded-full bg-white animate-ping"></span>
+          <span>⚡ RELAY: Depot 2</span>
+        </div>
+        <div class="w-12 h-12 rounded-full border-2 border-dashed border-[#f97316] animate-spin opacity-80 absolute -bottom-6"></div>
+      </div>
+    `;
+    relayMarkerDepot2Ref.current = new maplibregl.Marker({ element: elDepot2, anchor: 'bottom' })
+      .setLngLat(commsTopology.nodes.depot2)
+      .addTo(map);
+
+    // Coordinator Arrival / Delivery Highlight
+    const elCoord = document.createElement('div');
+    elCoord.className = 'pointer-events-none select-none z-50';
+    elCoord.style.display = 'none';
+    elCoord.innerHTML = `
+      <div class="relative flex flex-col items-center">
+        <div class="px-2.5 py-1 rounded bg-[#10b981] text-white text-[10.5px] font-bold shadow-2xl flex items-center gap-1.5 whitespace-nowrap mb-1 border border-white">
+          <span class="w-2.5 h-2.5 rounded-full bg-white animate-pulse"></span>
+          <span>✓ ARRIVED: Coordinator (Depot 1)</span>
+        </div>
+        <div class="w-16 h-16 rounded-full border-2 border-[#10b981] animate-ping opacity-60 absolute -bottom-8"></div>
+      </div>
+    `;
+    coordinatorSuccessMarkerRef.current = new maplibregl.Marker({ element: elCoord, anchor: 'bottom' })
+      .setLngLat(commsTopology.nodes.coordinator)
+      .addTo(map);
+
+    return () => {
+      if (relayMarkerVol2Ref.current) relayMarkerVol2Ref.current.remove();
+      if (relayMarkerDepot2Ref.current) relayMarkerDepot2Ref.current.remove();
+      if (coordinatorSuccessMarkerRef.current) coordinatorSuccessMarkerRef.current.remove();
+    };
+  }, [commsTopology.nodes]);
+
+  // Continuous Animated Dashed Lines & Moving Dot Packets (Requirements 1, 2, 4, 5)
+  // Seamlessly animates: comms-lines, emergency-line, route-line, tasks-lines, roads-unconfirmed-closure, roads-unknown
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -384,7 +668,7 @@ export default function MapPanel({
 
     let step = 0;
     let lastTime = 0;
-    const fpsInterval = 45; // ~22 fps for fluid marching ants
+    const fpsInterval = 40; // 25 fps smooth flow
     let animId = null;
 
     const animate = (timestamp) => {
@@ -397,6 +681,7 @@ export default function MapPanel({
         const currentDash = DASH_ARRAY_SEQUENCE[step];
 
         if (mapRef.current && mapRef.current.isStyleLoaded()) {
+          // 1. Shift dash patterns on all animated lines
           for (let i = 0; i < ANIMATED_DASH_LAYERS.length; i++) {
             const layerId = ANIMATED_DASH_LAYERS[i];
             if (mapRef.current.getLayer(layerId)) {
@@ -404,6 +689,151 @@ export default function MapPanel({
                 mapRef.current.setPaintProperty(layerId, 'line-dasharray', currentDash);
               } catch (_) {}
             }
+          }
+
+          // 2. Animate continuous moving dot packets along communication paths
+          if (mapRef.current.getSource('comms-packets-source') && visibleLayers.has('Comms')) {
+            const packetFeatures = [];
+
+            // Background continuous packets along all links
+            commsTopology.links.forEach((link) => {
+              if (link.packetCount > 0 && link.coords && link.coords.length > 0) {
+                if (commsProgressMapRef.current[link.id] === undefined) {
+                  commsProgressMapRef.current[link.id] = 0;
+                }
+                commsProgressMapRef.current[link.id] =
+                  (commsProgressMapRef.current[link.id] + (link.speed || 0.006)) % 1;
+                const baseProgress = commsProgressMapRef.current[link.id];
+
+                for (let k = 0; k < link.packetCount; k++) {
+                  const t = (baseProgress + (k / link.packetCount)) % 1;
+                  const pt = interpolatePath(link.coords, t);
+                  packetFeatures.push({
+                    type: 'Feature',
+                    geometry: { type: 'Point', coordinates: pt },
+                    properties: {
+                      color: link.color,
+                      glowRadius: 7,
+                      coreRadius: 3.8,
+                    },
+                  });
+                }
+              }
+            });
+
+            // 3. Emergency Message Animation Sequence (Requirement 4)
+            const emAnim = emergencyAnimRef.current;
+            if (emAnim.active) {
+              const emElapsed = timestamp - emAnim.startTime;
+              const emNorm = Math.min(1.0, emElapsed / emAnim.durationMs);
+
+              let currentCoord = null;
+              let currentRelay = null;
+              let hopLineCoords = [];
+
+              if (emNorm < 0.28) {
+                // Hop 1: Camp D -> Volunteer 02
+                const tHop = emNorm / 0.28;
+                currentCoord = interpolatePath(emergencyHops[0].coords, tHop);
+                hopLineCoords = emergencyHops[0].coords;
+                currentRelay = null;
+              } else if (emNorm < 0.64) {
+                // Hop 2: Volunteer 02 -> Depot 2
+                const tHop = (emNorm - 0.28) / 0.36;
+                currentCoord = interpolatePath(emergencyHops[1].coords, tHop);
+                hopLineCoords = [...emergencyHops[0].coords, ...emergencyHops[1].coords];
+                currentRelay = 'vol-02';
+              } else if (emNorm < 1.0) {
+                // Hop 3: Depot 2 -> Coordinator (Depot 1)
+                const tHop = (emNorm - 0.64) / 0.36;
+                currentCoord = interpolatePath(emergencyHops[2].coords, tHop);
+                hopLineCoords = [
+                  ...emergencyHops[0].coords,
+                  ...emergencyHops[1].coords,
+                  ...emergencyHops[2].coords,
+                ];
+                currentRelay = 'depot-2';
+              } else {
+                // Arrived at Coordinator!
+                currentRelay = 'coordinator';
+                if (!emAnim.delivered) {
+                  emAnim.delivered = true;
+                  emAnim.active = false;
+                  setEmergencyDelivery({
+                    active: false,
+                    delivered: true,
+                    timestamp: Date.now(),
+                  });
+                }
+              }
+
+              // Update relay highlight markers
+              if (relayMarkerVol2Ref.current) {
+                relayMarkerVol2Ref.current.getElement().style.display =
+                  currentRelay === 'vol-02' ? 'block' : 'none';
+              }
+              if (relayMarkerDepot2Ref.current) {
+                relayMarkerDepot2Ref.current.getElement().style.display =
+                  currentRelay === 'depot-2' ? 'block' : 'none';
+              }
+              if (coordinatorSuccessMarkerRef.current) {
+                coordinatorSuccessMarkerRef.current.getElement().style.display =
+                  currentRelay === 'coordinator' || emAnim.delivered ? 'block' : 'none';
+              }
+
+              // Add pulsing emergency moving packet
+              if (currentCoord) {
+                packetFeatures.push({
+                  type: 'Feature',
+                  geometry: { type: 'Point', coordinates: currentCoord },
+                  properties: {
+                    color: '#f97316',
+                    glowRadius: 11,
+                    coreRadius: 5.5,
+                  },
+                });
+              }
+
+              // Update emergency line path
+              if (mapRef.current.getSource('emergency-line-source')) {
+                const emColor = emAnim.delivered ? '#10b981' : '#f97316';
+                const fullEmergencyCoords = [
+                  ...emergencyHops[0].coords,
+                  ...emergencyHops[1].coords,
+                  ...emergencyHops[2].coords,
+                ];
+                mapRef.current.getSource('emergency-line-source').setData({
+                  type: 'FeatureCollection',
+                  features: [
+                    {
+                      type: 'Feature',
+                      geometry: {
+                        type: 'LineString',
+                        coordinates: emAnim.delivered
+                          ? fullEmergencyCoords
+                          : (hopLineCoords.length > 0 ? hopLineCoords : fullEmergencyCoords),
+                      },
+                      properties: { color: emColor },
+                    },
+                  ],
+                });
+              }
+            } else if (!emAnim.delivered) {
+              if (mapRef.current.getSource('emergency-line-source')) {
+                mapRef.current.getSource('emergency-line-source').setData({
+                  type: 'FeatureCollection',
+                  features: [],
+                });
+              }
+              if (relayMarkerVol2Ref.current) relayMarkerVol2Ref.current.getElement().style.display = 'none';
+              if (relayMarkerDepot2Ref.current) relayMarkerDepot2Ref.current.getElement().style.display = 'none';
+              if (coordinatorSuccessMarkerRef.current) coordinatorSuccessMarkerRef.current.getElement().style.display = 'none';
+            }
+
+            mapRef.current.getSource('comms-packets-source').setData({
+              type: 'FeatureCollection',
+              features: packetFeatures,
+            });
           }
         }
       }
@@ -416,7 +846,7 @@ export default function MapPanel({
     return () => {
       if (animId) cancelAnimationFrame(animId);
     };
-  }, []);
+  }, [commsTopology, emergencyHops, visibleLayers]);
 
   // Update Active Route & Midpoint HTML Label (Task 2)
   useEffect(() => {
@@ -814,6 +1244,55 @@ export default function MapPanel({
           transform-origin: center;
         }
       `}</style>
+
+      {/* Emergency Message Delivery Status Banner (Requirement 4.5) */}
+      {emergencyDelivery.delivered && (
+        <div className="absolute top-4 left-1/2 -translate-x-1/2 z-30 pointer-events-auto transition-all duration-300">
+          <div className="flex items-center gap-2.5 px-4 py-2 bg-[#001848]/95 text-white rounded-xl shadow-xl border border-emerald-500/60 backdrop-blur select-none">
+            <span className="relative flex h-2.5 w-2.5">
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+              <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500" />
+            </span>
+            <div className="flex flex-col">
+              <span className="text-xs font-bold text-white flex items-center gap-1.5">
+                <span>Emergency Message Delivered to Coordinator (Depot 1)</span>
+                <span className="text-[10px] px-1.5 py-0.2 rounded bg-emerald-500/30 text-emerald-300 font-mono font-bold">
+                  ✓ DELIVERED
+                </span>
+              </span>
+              <span className="text-[10.5px] text-emerald-200">
+                Camp D Medical SOS · Relayed via Volunteer 02 &amp; Depot 2 · Latency: 1.4s
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setEmergencyDelivery((prev) => ({ ...prev, delivered: false }))}
+              className="text-slate-400 hover:text-white text-xs ml-2 font-bold px-1"
+              title="Dismiss"
+            >
+              ✕
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Quick SOS Simulation Trigger Button */}
+      <div className="absolute top-4 right-14 z-20 pointer-events-auto">
+        <button
+          type="button"
+          onClick={triggerEmergencyAnimation}
+          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-bold shadow-md transition-all ${
+            emergencyDelivery.active
+              ? 'bg-[#EF6C00] text-white animate-pulse'
+              : 'bg-white/95 text-[#102d69] hover:bg-[#102d69] hover:text-white border border-[#E3DACB]'
+          }`}
+          title="Simulate multi-hop emergency transmission towards Coordinator"
+        >
+          <span className="text-amber-500 text-xs">⚡</span>
+          <span>{emergencyDelivery.active ? 'SOS In Transit...' : 'Simulate SOS Relay'}</span>
+        </button>
+      </div>
+
       <div ref={mapContainerRef} className="w-full h-full" />
     </div>
   );

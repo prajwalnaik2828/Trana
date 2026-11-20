@@ -35,7 +35,7 @@ export default function Overview({
   const [activeRoute, setActiveRoute] = useState(null);
   const [isEventsCollapsed, setIsEventsCollapsed] = useState(false);
   const [visibleLayers, setVisibleLayers] = useState(
-    () => new Set(['Roads', 'Camps', 'Depots', 'Volunteers', 'Routes', 'Tasks'])
+    () => new Set(['Roads', 'Camps', 'Depots', 'Volunteers', 'Routes', 'Tasks', 'Comms'])
   );
 
   const toggleLayer = (layer) => {
@@ -202,7 +202,7 @@ export default function Overview({
           {/* Top Layer Toggles Floating Inside Map */}
           <div className="absolute top-4 left-4 right-4 z-20 flex items-center justify-between pointer-events-none">
             <div className="flex flex-wrap items-center gap-1.5 p-1 bg-white/95 backdrop-blur rounded-lg shadow-sm border border-[#E3DACB] pointer-events-auto">
-              {['Roads', 'Camps', 'Depots', 'Volunteers', 'Routes', 'Tasks'].map((layer) => {
+              {['Roads', 'Camps', 'Depots', 'Volunteers', 'Routes', 'Tasks', 'Comms'].map((layer) => {
                 const isVisible = visibleLayers.has(layer);
                 return (
                   <button
@@ -303,6 +303,27 @@ export default function Overview({
                   </span>
                   <span className="flex items-center gap-1.5 text-[#1e1b16]">
                     <span className="w-4 h-0.5 border-t-2 border-dashed border-[#94a3b8] shrink-0" /> Unknown (grey dashed)
+                  </span>
+                </div>
+              </div>
+
+              {/* Communication Paths (Requirement 3) */}
+              <div className="space-y-1 pt-1.5 border-t border-[#efe7df]">
+                <span className="text-[10px] uppercase font-bold text-[#757781] block">
+                  Communication Paths
+                </span>
+                <div className="grid grid-cols-2 gap-x-2 gap-y-1 text-[11px]">
+                  <span className="flex items-center gap-1 text-[#1e1b16]">
+                    <span className="w-2.5 h-2.5 rounded-full bg-[#10b981]" /> Success (Green)
+                  </span>
+                  <span className="flex items-center gap-1 text-[#1e1b16]">
+                    <span className="w-2.5 h-2.5 rounded-full bg-[#f97316]" /> Transmitting (Orange)
+                  </span>
+                  <span className="flex items-center gap-1 text-[#1e1b16]">
+                    <span className="w-2.5 h-2.5 rounded-full bg-[#ef4444]" /> Failure (Red)
+                  </span>
+                  <span className="flex items-center gap-1 text-[#1e1b16]">
+                    <span className="w-2.5 h-2.5 rounded-full bg-[#0ea5e9]" /> Normal (Blue)
                   </span>
                 </div>
               </div>
