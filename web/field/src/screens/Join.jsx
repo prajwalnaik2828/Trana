@@ -61,7 +61,7 @@ export default function Join({ onJoined }) {
       return;
     }
 
-    if (result.status === 404 && result.data?.error === 'invalid_code') {
+    if (result.status === 404) {
       setErrorText(t('join.invalid'));
       return;
     }

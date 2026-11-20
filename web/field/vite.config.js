@@ -5,6 +5,53 @@ import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import fs from 'node:fs';
 import path from 'node:path';
+import { handleStubRequest } from './dev-stub/server.mjs';
+
+function embeddedStubPlugin(mode, apiTarget) {
+  let backendActive = false;
+  let lastCheck = 0;
+
+  async function checkBackend() {
+    if (mode === 'stub') return false;
+    const now = Date.now();
+    if (now - lastCheck < 2000) return backendActive;
+    lastCheck = now;
+    try {
+      const controller = new AbortController();
+      const id = setTimeout(() => controller.abort(), 400);
+      const res = await fetch(`${apiTarget}/api/health`, { signal: controller.signal });
+      clearTimeout(id);
+      backendActive = res.ok;
+    } catch {
+      backendActive = false;
+    }
+    return backendActive;
+  }
+
+  const middleware = async (req, res, next) => {
+    const url = req.url || '';
+    if (url.startsWith('/api') || url.startsWith('/__stub')) {
+      if (url.startsWith('/__stub') || mode === 'stub') {
+        return handleStubRequest(req, res);
+      }
+      const hasBackend = await checkBackend();
+      if (!hasBackend) {
+        return handleStubRequest(req, res);
+      }
+    }
+    next();
+  };
+
+  return {
+    name: 'embedded-stub-plugin',
+    configureServer(server) {
+      server.middlewares.use(middleware);
+    },
+    configurePreviewServer(server) {
+      server.middlewares.use(middleware);
+    },
+  };
+}
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
@@ -56,6 +103,7 @@ export default defineConfig(({ mode }) => {
 
   return {
     plugins: [
+      embeddedStubPlugin(mode, apiTarget),
       react(),
       tailwindcss(),
       VitePWA({

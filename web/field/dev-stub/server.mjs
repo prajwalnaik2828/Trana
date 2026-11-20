@@ -82,12 +82,7 @@ const JOIN_CODES = {
   'COORD-01': { user_id: 'coord-01', role: 'coordinator', camp_id: null, display_name: 'Coordinator 01 (SIMULATED)' },
 };
 
-console.log('='.repeat(50));
-console.log('TRANA DEV STUB — SIMULATED DATA');
-console.log(`Stub server listening on http://127.0.0.1:${STUB_PORT}`);
-console.log('='.repeat(50));
-
-const server = http.createServer(async (req, res) => {
+export async function handleStubRequest(req, res) {
   // CORS support
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
@@ -465,8 +460,23 @@ const server = http.createServer(async (req, res) => {
     res.writeHead(404, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify({ error: 'not_found', message: 'stub' }));
   });
-});
+}
 
-server.listen(STUB_PORT, '127.0.0.1', () => {
-  console.log(`Server running at http://127.0.0.1:${STUB_PORT}`);
-});
+export const server = http.createServer(handleStubRequest);
+
+const isMainScript = typeof process !== 'undefined' && process.argv[1] && (
+  process.argv[1].endsWith('server.mjs') ||
+  process.argv[1].endsWith('server.js')
+);
+
+if (isMainScript) {
+  console.log('='.repeat(50));
+  console.log('TRANA DEV STUB — SIMULATED DATA');
+  console.log(`Stub server listening on http://127.0.0.1:${STUB_PORT}`);
+  console.log('='.repeat(50));
+  server.listen(STUB_PORT, '127.0.0.1', () => {
+    console.log(`Server running at http://127.0.0.1:${STUB_PORT}`);
+  });
+}
+
+export default server;
