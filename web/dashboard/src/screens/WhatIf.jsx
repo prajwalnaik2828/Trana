@@ -157,8 +157,6 @@ export default function WhatIf({
   // Run simulation
   const handleRunSimulation = async (e) => {
     e.preventDefault();
-    if (USE_FIXTURES) return;
-
     setApiError(null);
     setIsSimulating(true);
 

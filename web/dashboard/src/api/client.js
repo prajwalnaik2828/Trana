@@ -13,7 +13,24 @@ import planFixture from '../fixtures/plan.sample.json';
 import insightsFixture from '../fixtures/insights.sample.json';
 
 export const API_BASE = (import.meta.env.VITE_API_BASE || 'http://localhost:8000').replace(/\/$/, '');
-export const USE_FIXTURES = import.meta.env.VITE_USE_FIXTURES === 'true';
+export const USE_FIXTURES =
+  import.meta.env.VITE_USE_FIXTURES === 'true' ||
+  import.meta.env.MODE === 'fixtures' ||
+  (typeof window !== 'undefined' && window.localStorage?.getItem('trana.use_fixtures') === 'true');
+
+export function enableFixtureMode() {
+  if (typeof window !== 'undefined') {
+    window.localStorage?.setItem('trana.use_fixtures', 'true');
+    window.location.reload();
+  }
+}
+
+export function disableFixtureMode() {
+  if (typeof window !== 'undefined') {
+    window.localStorage?.removeItem('trana.use_fixtures');
+    window.location.reload();
+  }
+}
 export const COORD_CODE = 'COORD-01';
 export const SESSION_KEY = 'trana.dashboard.session';
 export const DEVICE_ID = 'dashboard';
@@ -234,7 +251,31 @@ export async function getInsights() {
 
 export async function simulate(changes) {
   if (USE_FIXTURES) {
-    throw new ApiError(0, 'fixture_mode', 'Not available in fixture mode');
+    const simPlan = JSON.parse(JSON.stringify(planFixture));
+    simPlan.plan_id = 'plan-sim-fixture';
+    simPlan.notes = [
+      'WHAT-IF: simulated, not stored, cannot be approved',
+      ...(simPlan.notes || []).filter((n) => !n.startsWith('WHAT-IF')),
+    ];
+    // Add simulated surge allocation for camp-c or requested camp
+    const popChange = (changes || []).find((c) => c.type === 'add_population');
+    const targetCamp = popChange ? popChange.camp_id : 'camp-c';
+    const extraCount = popChange ? popChange.count : 500;
+    simPlan.allocations.push({
+      allocation_id: `alloc-sim-${Date.now()}`,
+      camp_id: targetCamp,
+      item: 'water',
+      quantity: extraCount * 3,
+      unit: 'person_days',
+      provisional: false,
+      tier: 'high',
+      reasons: [`Simulated surge: +${extraCount} people requiring 3-day water supply`],
+      from_depot_id: 'depot-1',
+    });
+    return {
+      plan: simPlan,
+      shortages: simPlan.shortages || [],
+    };
   }
   return request('/api/simulate', {
     method: 'POST',
@@ -244,7 +285,12 @@ export async function simulate(changes) {
 
 export async function getRoute(from, to) {
   if (USE_FIXTURES) {
-    throw new ApiError(0, 'fixture_mode', 'Not available in fixture mode');
+    return {
+      ok: true,
+      eta: 18,
+      path: [from, 'road-r1', to],
+      warnings: [],
+    };
   }
   const params = new URLSearchParams({ from, to });
   return request(`/api/routes?${params.toString()}`);

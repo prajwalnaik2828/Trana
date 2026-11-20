@@ -5,7 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:fixtures": "vite --mode fixtures",
     "build": "vite build",
+    "build:fixtures": "vite build --mode fixtures",
     "preview": "vite preview"
   },
   "dependencies": {

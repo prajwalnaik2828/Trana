@@ -5,7 +5,15 @@
  */
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { USE_FIXTURES, ensureJoined, getEvents, getTasks, formatTime } from './api/client.js';
+import {
+  USE_FIXTURES,
+  ensureJoined,
+  getEvents,
+  getTasks,
+  formatTime,
+  enableFixtureMode,
+  disableFixtureMode,
+} from './api/client.js';
 import { useStream } from './hooks/useStream.js';
 import { useCamps } from './hooks/useCamps.js';
 import Overview from './screens/Overview.jsx';
@@ -185,15 +193,29 @@ export default function App() {
 
       {/* Fixture Mode Banner */}
       {USE_FIXTURES && (
-        <div className="bg-purple-950/80 border-b border-purple-800/80 px-4 py-1.5 text-center text-xs font-semibold text-purple-200">
-          FIXTURE MODE: sample responses, not live
+        <div className="bg-purple-950/80 border-b border-purple-800/80 px-4 py-1.5 flex items-center justify-between text-xs font-semibold text-purple-200">
+          <span>📦 OFFLINE DEMO MODE (Fixtures active — all views populated without backend)</span>
+          <button
+            onClick={disableFixtureMode}
+            className="ml-3 px-2 py-0.5 rounded bg-purple-800/80 hover:bg-purple-700 text-purple-100 text-[11px] font-bold border border-purple-600 transition"
+          >
+            Switch to Live Server
+          </button>
         </div>
       )}
 
       {/* Disconnected Fallback Banner */}
       {isDisconnected && (
-        <div className="bg-rose-950/90 border-b border-rose-800 px-4 py-1.5 text-center text-xs font-semibold text-rose-200">
-          Disconnected: showing data as of {formatTime(asOf)} (reconnecting automatically...)
+        <div className="bg-rose-950/90 border-b border-rose-800 px-4 py-1.5 flex items-center justify-between text-xs font-semibold text-rose-200">
+          <span>
+            ⚠️ Disconnected: showing data as of {formatTime(asOf)} (backend offline or reconnecting...)
+          </span>
+          <button
+            onClick={enableFixtureMode}
+            className="ml-3 px-2.5 py-0.5 rounded bg-rose-800 hover:bg-rose-700 text-rose-100 text-[11px] font-bold border border-rose-600 transition shadow"
+          >
+            Load Offline Demo Fixtures
+          </button>
         </div>
       )}
 
