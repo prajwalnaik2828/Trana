@@ -1,14 +1,21 @@
 /**
  * CampPanel Component.
- * Displays details for the selected camp: status, confidence, stocks, demographics, and flags.
+ * Displays details for the selected camp: status, confidence, stocks, demographics,
+ * open verification tasks, and the Route from Depot selector with ETA & warnings.
  * Owner: Person C (Command).
  */
 
-import React from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import ConfidenceBadge from './ConfidenceBadge.jsx';
-import { formatTime, ageText } from '../api/client.js';
+import { formatTime, ageText, getRoute, USE_FIXTURES } from '../api/client.js';
 
-export default function CampPanel({ camp, onClose }) {
+export default function CampPanel({
+  camp,
+  depots = [],
+  plan = null,
+  onClose,
+  onRouteLoaded,
+}) {
   if (!camp) {
     return (
       <div className="bg-slate-800/80 border border-slate-700 rounded-lg p-5 text-center text-slate-400">
@@ -31,8 +38,56 @@ export default function CampPanel({ camp, onClose }) {
   };
   const tierClass = tierColors[priority.tier] || tierColors.low;
 
+  // Determine default depot: from_depot_id of plan allocation line, else first depot
+  const planDepotId = useMemo(() => {
+    if (!plan?.allocations || !camp?.camp_id) return null;
+    const alloc = plan.allocations.find((a) => a.camp_id === camp.camp_id && a.from_depot_id);
+    return alloc?.from_depot_id || null;
+  }, [plan, camp?.camp_id]);
+
+  const defaultDepotId = planDepotId || depots[0]?.depot_id || 'depot-1';
+  const [selectedDepotId, setSelectedDepotId] = useState(defaultDepotId);
+  const [routeResult, setRouteResult] = useState(null);
+  const [routeLoading, setRouteLoading] = useState(false);
+  const [routeError, setRouteError] = useState(null);
+
+  useEffect(() => {
+    setSelectedDepotId(defaultDepotId);
+  }, [defaultDepotId, camp?.camp_id]);
+
+  const fetchRoute = useCallback(async (fromDepot, toCamp) => {
+    if (USE_FIXTURES || !fromDepot || !toCamp) {
+      setRouteResult(null);
+      if (onRouteLoaded) onRouteLoaded(null);
+      return;
+    }
+
+    setRouteLoading(true);
+    setRouteError(null);
+    try {
+      const res = await getRoute(fromDepot, toCamp);
+      const data = { ...res, asOf: new Date().toISOString() };
+      setRouteResult(data);
+      if (onRouteLoaded) {
+        onRouteLoaded(data.ok ? data.path : null);
+      }
+    } catch (err) {
+      setRouteError(err.message || 'Route query failed');
+      setRouteResult(null);
+      if (onRouteLoaded) onRouteLoaded(null);
+    } finally {
+      setRouteLoading(false);
+    }
+  }, [onRouteLoaded]);
+
+  useEffect(() => {
+    if (camp?.camp_id && selectedDepotId) {
+      fetchRoute(selectedDepotId, camp.camp_id);
+    }
+  }, [camp?.camp_id, selectedDepotId, fetchRoute]);
+
   return (
-    <div className="bg-slate-800/90 border border-slate-700 rounded-lg p-4 text-slate-100 flex flex-col gap-4 max-h-[500px] overflow-y-auto">
+    <div className="bg-slate-800/90 border border-slate-700 rounded-lg p-4 text-slate-100 flex flex-col gap-4 max-h-[540px] overflow-y-auto shadow">
       {/* Header */}
       <div className="flex items-start justify-between border-b border-slate-700/60 pb-3">
         <div>
@@ -52,7 +107,7 @@ export default function CampPanel({ camp, onClose }) {
         {onClose && (
           <button
             onClick={onClose}
-            className="text-slate-400 hover:text-white text-xs px-2 py-1 rounded bg-slate-700/50 hover:bg-slate-700"
+            className="text-slate-400 hover:text-white text-xs px-2 py-1 rounded bg-slate-700/50 hover:bg-slate-700 transition"
           >
             Close
           </button>
@@ -94,6 +149,90 @@ export default function CampPanel({ camp, onClose }) {
               <li key={i}>{r}</li>
             ))}
           </ul>
+        )}
+      </div>
+
+      {/* Route from Depot Selector (Phase 6) */}
+      <div className="bg-slate-900/70 border border-slate-700/70 rounded p-3 flex flex-col gap-2 text-xs">
+        <div className="flex items-center justify-between">
+          <span className="font-semibold text-slate-300 uppercase tracking-wider text-[11px]">
+            Route From Depot
+          </span>
+          {routeResult?.asOf && (
+            <span className="text-[10px] text-slate-400 font-mono">
+              As of: {formatTime(routeResult.asOf)}
+            </span>
+          )}
+        </div>
+
+        {USE_FIXTURES ? (
+          <div className="text-slate-500 italic text-xs py-0.5">
+            Route queries unavailable in fixture mode.
+          </div>
+        ) : (
+          <>
+            <div className="flex items-center gap-2">
+              <label htmlFor="depot-select" className="text-slate-400">Depot:</label>
+              <select
+                id="depot-select"
+                value={selectedDepotId}
+                onChange={(e) => setSelectedDepotId(e.target.value)}
+                className="flex-1 bg-slate-800 border border-slate-700 rounded px-2.5 py-1 text-slate-200 text-xs focus:outline-none focus:border-blue-500"
+              >
+                {depots.map((d) => (
+                  <option key={d.depot_id} value={d.depot_id}>
+                    {d.name || d.depot_id}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {routeLoading && (
+              <div className="text-slate-400 text-xs flex items-center gap-1.5 py-0.5">
+                <span className="animate-spin text-sm">↻</span> Calculating route...
+              </div>
+            )}
+
+            {routeError && (
+              <div className="text-rose-400 text-xs py-0.5">{routeError}</div>
+            )}
+
+            {routeResult && (
+              routeResult.ok ? (
+                <div className="flex flex-col gap-1.5 pt-1.5 border-t border-slate-800">
+                  <div className="flex items-center justify-between">
+                    <span className="text-slate-400">Estimated Travel Time:</span>
+                    <span className="font-mono font-bold text-white text-sm bg-blue-950/80 px-2 py-0.5 rounded border border-blue-700/60">
+                      {routeResult.eta} min
+                    </span>
+                  </div>
+                  {routeResult.warnings && routeResult.warnings.length > 0 && (
+                    <div className="flex flex-col gap-1 mt-1 bg-amber-950/40 border border-amber-800/60 rounded p-2 text-amber-200">
+                      <span className="font-bold text-[10px] uppercase tracking-wider text-amber-400">
+                        Route Warnings:
+                      </span>
+                      <ul className="list-disc list-inside space-y-0.5 text-[11px]">
+                        {routeResult.warnings.map((w, idx) => (
+                          <li key={idx}>{w}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div className="bg-rose-950/60 border border-rose-800 text-rose-200 p-2.5 rounded text-xs">
+                  <div className="font-bold mb-1">No open route</div>
+                  {routeResult.warnings && (
+                    <ul className="list-disc list-inside space-y-0.5 text-[11px] text-rose-300">
+                      {routeResult.warnings.map((w, idx) => (
+                        <li key={idx}>{w}</li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              )
+            )}
+          </>
         )}
       </div>
 
