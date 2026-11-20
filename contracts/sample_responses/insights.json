@@ -1,0 +1,29 @@
+{
+  "as_of": "2026-11-20T10:04:30Z",
+  "equity": {
+    "trana": {
+      "min_guarantee_coverage": 1.0,
+      "worst_days_of_supply": 2.0,
+      "need_ratio_min": 0.67,
+      "need_ratio_spread": 0.33
+    },
+    "baseline": {
+      "min_guarantee_coverage": 0.5,
+      "worst_days_of_supply": 1.0,
+      "need_ratio_min": 0.0,
+      "need_ratio_spread": 1.0
+    }
+  },
+  "decision_log": [
+    {
+      "timestamp": "2026-11-20T10:06:00Z",
+      "plan_id": "plan-0007",
+      "action": "approved",
+      "approved_by": "coord-01",
+      "reasons": [
+        "Camp B critical after verification",
+        "Camp D medical emergency"
+      ]
+    }
+  ]
+}

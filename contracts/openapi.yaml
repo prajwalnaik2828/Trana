@@ -1,0 +1,2001 @@
+openapi: 3.0.3
+info:
+  title: TRANA API
+  version: 1.0.0-draft
+  description: Contract v1 DRAFT. Frozen once all three people agree. Times are ISO-8601 UTC. Errors use the Error
+    schema. No authentication beyond the join code.
+servers:
+- url: http://localhost:8000
+paths:
+  /api/health:
+    get:
+      operationId: health
+      summary: Health check (owner A)
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+  /api/join:
+    post:
+      operationId: join
+      summary: Join with a code (called by B; owner A)
+      description: Codes live in the backend settings file (for example CAMP-A1, VOL-01, COORD-01). This is not
+        real security.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/JoinRequest'
+      responses:
+        '200':
+          description: Joined
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JoinResponse'
+        '404':
+          description: invalid_code
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/sync:
+    post:
+      operationId: sync
+      summary: Idempotent batch sync (called by B, C replay and C dashboard; owner A)
+      description: Client sends its queued events; the server returns events since last_cursor and open tasks for
+        user_id. Retrying the same batch changes nothing. Accept, report and delivered actions are events sent here,
+        so they work offline.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SyncRequest'
+      responses:
+        '200':
+          description: Synced
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SyncResponse'
+        '422':
+          description: validation_error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/photos/{photo_id}:
+    put:
+      operationId: putPhoto
+      summary: Upload a photo (called by B; owner A)
+      description: Idempotent by photo_id. Send the event referencing photo_ref first; upload the photo after. Max
+        about 1 MB (downscale on the phone). Stored under backend/data/photos (git-ignored).
+      parameters:
+      - name: photo_id
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+      requestBody:
+        required: true
+        content:
+          image/jpeg:
+            schema:
+              type: string
+              format: binary
+      responses:
+        '204':
+          description: Stored
+    get:
+      operationId: getPhoto
+      summary: Fetch a photo (owner A)
+      parameters:
+      - name: photo_id
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+      responses:
+        '200':
+          description: The photo
+          content:
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+        '404':
+          description: not_found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/state/camps:
+    get:
+      operationId: stateCamps
+      summary: Derived camp state (owner A)
+      responses:
+        '200':
+          description: Camps
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StateCampsResponse'
+  /api/state/depots:
+    get:
+      operationId: stateDepots
+      summary: Derived depot state (owner A)
+      responses:
+        '200':
+          description: Depots
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StateDepotsResponse'
+  /api/state/roads:
+    get:
+      operationId: stateRoads
+      summary: Derived road state (owner A)
+      responses:
+        '200':
+          description: Roads
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StateRoadsResponse'
+  /api/state/events:
+    get:
+      operationId: stateEvents
+      summary: Event feed (owner A)
+      parameters:
+      - name: since
+        in: query
+        required: false
+        description: Cursor from an earlier response. Omit for the beginning.
+        schema:
+          type: string
+      - name: limit
+        in: query
+        required: false
+        description: Max events (default 200, max 500).
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 500
+      responses:
+        '200':
+          description: Events
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventsPage'
+  /api/tasks:
+    get:
+      operationId: listTasks
+      summary: List verification tasks (owner A)
+      parameters:
+      - name: assignee
+        in: query
+        required: false
+        description: user_id to filter by.
+        schema:
+          type: string
+      - name: status
+        in: query
+        required: false
+        description: Task status to filter by.
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Tasks
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Task'
+  /api/plan:
+    get:
+      operationId: getPlan
+      summary: Current recommended plan (owner A)
+      responses:
+        '200':
+          description: Plan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Plan'
+  /api/plan/approve:
+    post:
+      operationId: approvePlan
+      summary: Approve a plan (called by C; owner A)
+      description: Writes a decision event and one delivery_update (assigned) per allocation line. If the state
+        changed since the plan was generated, returns 409 plan_out_of_date and the dashboard refreshes.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApproveRequest'
+      responses:
+        '200':
+          description: Approved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApproveResponse'
+        '409':
+          description: plan_out_of_date
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/stream:
+    get:
+      operationId: stream
+      summary: Server-Sent Events (owner A)
+      description: 'Event names: event_added (data: EventOut), state_changed (data: {camp_ids: []}), plan_updated
+        (data: {state_version}), task_updated (data: {task_id, status}). Send a comment keep-alive every 15 seconds.'
+      responses:
+        '200':
+          description: SSE stream
+          content:
+            text/event-stream:
+              schema:
+                type: string
+  /api/simulate:
+    post:
+      operationId: simulate
+      summary: What-if (owner C; calls recommend())
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SimulateRequest'
+      responses:
+        '200':
+          description: Simulated plan
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SimulateResponse'
+        '422':
+          description: validation_error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/routes:
+    get:
+      operationId: routes
+      summary: Route between two sites (owner C)
+      parameters:
+      - name: from
+        in: query
+        required: true
+        description: Site ID (depot or camp).
+        schema:
+          type: string
+      - name: to
+        in: query
+        required: true
+        description: Site ID (depot or camp).
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Route
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RouteResponse'
+        '404':
+          description: not_found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /api/insights:
+    get:
+      operationId: insights
+      summary: Equity metrics and decision log (owner C)
+      responses:
+        '200':
+          description: Insights
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InsightsResponse'
+  /api/report:
+    get:
+      operationId: report
+      summary: Situation report download (owner C)
+      parameters:
+      - name: format
+        in: query
+        required: true
+        description: pdf or csv.
+        schema:
+          type: string
+          enum:
+          - pdf
+          - csv
+      responses:
+        '200':
+          description: The report
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+            text/csv:
+              schema:
+                type: string
+components:
+  schemas:
+    Location:
+      type: object
+      required:
+      - lat
+      - lng
+      additionalProperties: false
+      description: Position. In GeoJSON arrays the order is [lng, lat]; here named fields are used.
+      properties:
+        lat:
+          type: number
+          minimum: -90
+          maximum: 90
+        lng:
+          type: number
+          minimum: -180
+          maximum: 180
+        accuracy_m:
+          type: number
+          minimum: 0
+    VulnerableCounts:
+      type: object
+      additionalProperties: false
+      description: 'PRIVACY: aggregated counts only. Never store names or individual records.'
+      properties:
+        elderly:
+          type: integer
+          minimum: 0
+        children:
+          type: integer
+          minimum: 0
+        medical:
+          type: integer
+          minimum: 0
+    SiteRegisteredPayload:
+      type: object
+      additionalProperties: false
+      required:
+      - kind
+      - name
+      - location
+      properties:
+        kind:
+          type: string
+          enum:
+          - camp
+          - depot
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        location:
+          $ref: '#/components/schemas/Location'
+        capacity:
+          type: integer
+          minimum: 0
+        access_difficulty:
+          type: number
+          minimum: 0
+          maximum: 1
+          description: 0 = easy to reach, 1 = cut off. Required for camps.
+    CampStatusPayload:
+      type: object
+      additionalProperties: false
+      required:
+      - headcount
+      properties:
+        headcount:
+          type: integer
+          minimum: 0
+        capacity:
+          type: integer
+          minimum: 0
+        vulnerable_counts:
+          $ref: '#/components/schemas/VulnerableCounts'
+    StockReportPayload:
+      type: object
+      additionalProperties: false
+      required:
+      - item
+      - quantity
+      - unit
+      description: 'Units: water and food in person_days, medicine in kits, blankets in pieces.'
+      properties:
+        item:
+          type: string
+          enum:
+          - water
+          - food
+          - medicine
+          - blankets
+        quantity:
+          type: number
+          minimum: 0
+        unit:
+          type: string
+          enum:
+          - person_days
+          - kits
+          - pieces
+    ShortageRequestPayload:
+      type: object
+      additionalProperties: false
+      required:
+      - item
+      - quantity_needed
+      - urgency
+      - medical_flag
+      description: quantity_needed uses the unit implied by the item (see StockReportPayload).
+      properties:
+        item:
+          type: string
+          enum:
+          - water
+          - food
+          - medicine
+          - blankets
+        quantity_needed:
+          type: number
+          minimum: 0
+        urgency:
+          type: string
+          enum:
+          - low
+          - medium
+          - high
+          - critical
+        medical_flag:
+          type: boolean
+        note:
+          type: string
+          maxLength: 280
+    RoadStatusPayload:
+      type: object
+      additionalProperties: false
+      required:
+      - road_id
+      - status
+      properties:
+        road_id:
+          type: string
+          minLength: 1
+        status:
+          type: string
+          enum:
+          - open
+          - blocked
+          - flooded
+          - unknown
+        photo_tags:
+          type: array
+          uniqueItems: true
+          items:
+            type: string
+            enum:
+            - road_flooded
+            - road_blocked
+            - camp_damaged
+            - supplies_low
+        photo_ref:
+          type: string
+          description: UUID of a photo uploaded with PUT /api/photos/{photo_id}.
+    WaterLevelPayload:
+      type: object
+      additionalProperties: false
+      required:
+      - sector_id
+      - level
+      properties:
+        sector_id:
+          type: string
+          minLength: 1
+        level:
+          type: string
+          enum:
+          - ankle
+          - knee
+          - waist
+          - chest
+          - above_chest
+        photo_ref:
+          type: string
+    LandslideRiskPayload:
+      type: object
+      additionalProperties: false
+      required:
+      - sector_id
+      - risk
+      properties:
+        sector_id:
+          type: string
+          minLength: 1
+        risk:
+          type: string
+          enum:
+          - low
+          - medium
+          - high
+    TeamDispatchPayload:
+      type: object
+      additionalProperties: false
+      required:
+      - team_id
+      - sector_id
+      - status
+      properties:
+        team_id:
+          type: string
+          minLength: 1
+        sector_id:
+          type: string
+          minLength: 1
+        status:
+          type: string
+          enum:
+          - dispatched
+          - arrived
+          - returned
+    TaskAcceptedPayload:
+      type: object
+      additionalProperties: false
+      required:
+      - task_id
+      properties:
+        task_id:
+          type: string
+          minLength: 1
+    ObservedValues:
+      type: object
+      additionalProperties: false
+      properties:
+        headcount:
+          type: integer
+          minimum: 0
+        vulnerable_counts:
+          $ref: '#/components/schemas/VulnerableCounts'
+        stock:
+          type: object
+          additionalProperties: false
+          properties:
+            water:
+              type: number
+              minimum: 0
+            food:
+              type: number
+              minimum: 0
+            medicine:
+              type: number
+              minimum: 0
+            blankets:
+              type: number
+              minimum: 0
+    VerificationReportPayload:
+      type: object
+      additionalProperties: false
+      required:
+      - task_id
+      - camp_id
+      - outcome
+      description: outcome 'differs' requires observed. 'unreachable' means the camp stays uncertain.
+      properties:
+        task_id:
+          type: string
+          minLength: 1
+        camp_id:
+          type: string
+          minLength: 1
+        outcome:
+          type: string
+          enum:
+          - confirmed
+          - differs
+          - unreachable
+        observed:
+          $ref: '#/components/schemas/ObservedValues'
+        photo_tags:
+          type: array
+          uniqueItems: true
+          items:
+            type: string
+            enum:
+            - road_flooded
+            - road_blocked
+            - camp_damaged
+            - supplies_low
+        photo_ref:
+          type: string
+        note:
+          type: string
+          maxLength: 280
+    DeliveryUpdatePayload:
+      type: object
+      additionalProperties: false
+      required:
+      - allocation_id
+      - camp_id
+      - item
+      - quantity
+      - status
+      properties:
+        allocation_id:
+          type: string
+          minLength: 1
+        camp_id:
+          type: string
+          minLength: 1
+        item:
+          type: string
+          enum:
+          - water
+          - food
+          - medicine
+          - blankets
+        quantity:
+          type: number
+          minimum: 0
+        status:
+          type: string
+          enum:
+          - assigned
+          - in_transit
+          - delivered
+    DecisionPayload:
+      type: object
+      additionalProperties: false
+      required:
+      - plan_id
+      - action
+      - approved_by
+      properties:
+        plan_id:
+          type: string
+          minLength: 1
+        action:
+          type: string
+          enum:
+          - approved
+          - rejected
+        reasons:
+          type: array
+          items:
+            type: string
+        approved_by:
+          type: string
+          minLength: 1
+    VolunteerLocationPayload:
+      type: object
+      additionalProperties: false
+      properties: {}
+      description: Empty. The position is in the envelope 'location' field (required for this type).
+    EventEnvelope:
+      type: object
+      required:
+      - id
+      - type
+      - subject
+      - payload
+      - severity
+      - source
+      - author_id
+      - device_time
+      - schema_version
+      properties:
+        id:
+          type: string
+          pattern: ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$
+          description: UUID v4 made on the device. The idempotency key.
+        subject:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: camp, depot, road, sector, plan or volunteer ID, depending on type.
+        payload:
+          type: object
+        severity:
+          type: string
+          enum:
+          - info
+          - warning
+          - critical
+        source:
+          type: string
+          enum:
+          - volunteer
+          - camp_lead
+          - citizen
+          - simulated_sensor
+          - system
+          - coordinator
+        author_id:
+          type: string
+          minLength: 1
+          description: user_id returned by POST /api/join.
+        device_time:
+          type: string
+          format: date-time
+          pattern: ^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$
+        server_time:
+          type: string
+          format: date-time
+          pattern: ^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$
+          description: Set by the server. Ignored if a client sends it.
+        seq:
+          type: integer
+          minimum: 1
+          description: Set by the server. Monotonic order of arrival. The cursor is the last seq.
+        verified_by:
+          type: string
+          nullable: true
+          description: user_id of the verifier, or null.
+        location:
+          $ref: '#/components/schemas/Location'
+        schema_version:
+          type: string
+          enum:
+          - '1'
+        type:
+          type: string
+          enum:
+          - site_registered
+          - camp_status
+          - stock_report
+          - shortage_request
+          - road_status
+          - water_level
+          - landslide_risk
+          - team_dispatch
+          - task_accepted
+          - verification_report
+          - delivery_update
+          - decision
+          - volunteer_location
+      description: Shared envelope. Each concrete event type narrows type and payload (see the *EventIn / *EventOut
+        schemas).
+    EventEnvelopeOut:
+      allOf:
+      - $ref: '#/components/schemas/EventEnvelope'
+      - type: object
+        required:
+        - server_time
+        - seq
+    SiteRegisteredEventIn:
+      description: Registers a camp or depot (name, location). Sent first by the scenario replay or the coordinator.
+      allOf:
+      - $ref: '#/components/schemas/EventEnvelope'
+      - type: object
+        required:
+        - type
+        - payload
+        properties:
+          type:
+            type: string
+            enum:
+            - site_registered
+          payload:
+            $ref: '#/components/schemas/SiteRegisteredPayload'
+    SiteRegisteredEventOut:
+      description: Registers a camp or depot (name, location). Sent first by the scenario replay or the coordinator.
+      allOf:
+      - $ref: '#/components/schemas/EventEnvelopeOut'
+      - type: object
+        required:
+        - type
+        - payload
+        properties:
+          type:
+            type: string
+            enum:
+            - site_registered
+          payload:
+            $ref: '#/components/schemas/SiteRegisteredPayload'
+    CampStatusEventIn:
+      description: Headcount, capacity and aggregated vulnerable counts for a camp.
+      allOf:
+      - $ref: '#/components/schemas/EventEnvelope'
+      - type: object
+        required:
+        - type
+        - payload
+        properties:
+          type:
+            type: string
+            enum:
+            - camp_status
+          payload:
+            $ref: '#/components/schemas/CampStatusPayload'
+    CampStatusEventOut:
+      description: Headcount, capacity and aggregated vulnerable counts for a camp.
+      allOf:
+      - $ref: '#/components/schemas/EventEnvelopeOut'
+      - type: object
+        required:
+        - type
+        - payload
+        properties:
+          type:
+            type: string
+            enum:
+            - camp_status
+          payload:
+            $ref: '#/components/schemas/CampStatusPayload'
+    StockReportEventIn:
+      description: Stock of one item at a camp or depot.
+      allOf:
+      - $ref: '#/components/schemas/EventEnvelope'
+      - type: object
+        required:
+        - type
+        - payload
+        properties:
+          type:
+            type: string
+            enum:
+            - stock_report
+          payload:
+            $ref: '#/components/schemas/StockReportPayload'
+    StockReportEventOut:
+      description: Stock of one item at a camp or depot.
+      allOf:
+      - $ref: '#/components/schemas/EventEnvelopeOut'
+      - type: object
+        required:
+        - type
+        - payload
+        properties:
+          type:
+            type: string
+            enum:
+            - stock_report
+          payload:
+            $ref: '#/components/schemas/StockReportPayload'
+    ShortageRequestEventIn:
+      description: A request for supplies from a camp.
+      allOf:
+      - $ref: '#/components/schemas/EventEnvelope'
+      - type: object
+        required:
+        - type
+        - payload
+        properties:
+          type:
+            type: string
+            enum:
+            - shortage_request
+          payload:
+            $ref: '#/components/schemas/ShortageRequestPayload'
+    ShortageRequestEventOut:
+      description: A request for supplies from a camp.
+      allOf:
+      - $ref: '#/components/schemas/EventEnvelopeOut'
+      - type: object
+        required:
+        - type
+        - payload
+        properties:
+          type:
+            type: string
+            enum:
+            - shortage_request
+          payload:
+            $ref: '#/components/schemas/ShortageRequestPayload'
+    RoadStatusEventIn:
+      description: Observed status of a road.
+      allOf:
+      - $ref: '#/components/schemas/EventEnvelope'
+      - type: object
+        required:
+        - type
+        - payload
+        properties:
+          type:
+            type: string
+            enum:
+            - road_status
+          payload:
+            $ref: '#/components/schemas/RoadStatusPayload'
+    RoadStatusEventOut:
+      description: Observed status of a road.
+      allOf:
+      - $ref: '#/components/schemas/EventEnvelopeOut'
+      - type: object
+        required:
+        - type
+        - payload
+        properties:
+          type:
+            type: string
+            enum:
+            - road_status
+          payload:
+            $ref: '#/components/schemas/RoadStatusPayload'
+    WaterLevelEventIn:
+      description: Observed water level in a sector.
+      allOf:
+      - $ref: '#/components/schemas/EventEnvelope'
+      - type: object
+        required:
+        - type
+        - payload
+        properties:
+          type:
+            type: string
+            enum:
+            - water_level
+          payload:
+            $ref: '#/components/schemas/WaterLevelPayload'
+    WaterLevelEventOut:
+      description: Observed water level in a sector.
+      allOf:
+      - $ref: '#/components/schemas/EventEnvelopeOut'
+      - type: object
+        required:
+        - type
+        - payload
+        properties:
+          type:
+            type: string
+            enum:
+            - water_level
+          payload:
+            $ref: '#/components/schemas/WaterLevelPayload'
+    LandslideRiskEventIn:
+      description: Landslide risk in a sector (volunteer or simulated sensor).
+      allOf:
+      - $ref: '#/components/schemas/EventEnvelope'
+      - type: object
+        required:
+        - type
+        - payload
+        properties:
+          type:
+            type: string
+            enum:
+            - landslide_risk
+          payload:
+            $ref: '#/components/schemas/LandslideRiskPayload'
+    LandslideRiskEventOut:
+      description: Landslide risk in a sector (volunteer or simulated sensor).
+      allOf:
+      - $ref: '#/components/schemas/EventEnvelopeOut'
+      - type: object
+        required:
+        - type
+        - payload
+        properties:
+          type:
+            type: string
+            enum:
+            - landslide_risk
+          payload:
+            $ref: '#/components/schemas/LandslideRiskPayload'
+    TeamDispatchEventIn:
+      description: A rescue or relief team was dispatched, arrived or returned.
+      allOf:
+      - $ref: '#/components/schemas/EventEnvelope'
+      - type: object
+        required:
+        - type
+        - payload
+        properties:
+          type:
+            type: string
+            enum:
+            - team_dispatch
+          payload:
+            $ref: '#/components/schemas/TeamDispatchPayload'
+    TeamDispatchEventOut:
+      description: A rescue or relief team was dispatched, arrived or returned.
+      allOf:
+      - $ref: '#/components/schemas/EventEnvelopeOut'
+      - type: object
+        required:
+        - type
+        - payload
+        properties:
+          type:
+            type: string
+            enum:
+            - team_dispatch
+          payload:
+            $ref: '#/components/schemas/TeamDispatchPayload'
+    TaskAcceptedEventIn:
+      description: A volunteer accepted a verification task (works offline through the outbox).
+      allOf:
+      - $ref: '#/components/schemas/EventEnvelope'
+      - type: object
+        required:
+        - type
+        - payload
+        properties:
+          type:
+            type: string
+            enum:
+            - task_accepted
+          payload:
+            $ref: '#/components/schemas/TaskAcceptedPayload'
+    TaskAcceptedEventOut:
+      description: A volunteer accepted a verification task (works offline through the outbox).
+      allOf:
+      - $ref: '#/components/schemas/EventEnvelopeOut'
+      - type: object
+        required:
+        - type
+        - payload
+        properties:
+          type:
+            type: string
+            enum:
+            - task_accepted
+          payload:
+            $ref: '#/components/schemas/TaskAcceptedPayload'
+    VerificationReportEventIn:
+      description: A volunteer's verification of a camp (outcome plus observations).
+      allOf:
+      - $ref: '#/components/schemas/EventEnvelope'
+      - type: object
+        required:
+        - type
+        - payload
+        properties:
+          type:
+            type: string
+            enum:
+            - verification_report
+          payload:
+            $ref: '#/components/schemas/VerificationReportPayload'
+    VerificationReportEventOut:
+      description: A volunteer's verification of a camp (outcome plus observations).
+      allOf:
+      - $ref: '#/components/schemas/EventEnvelopeOut'
+      - type: object
+        required:
+        - type
+        - payload
+        properties:
+          type:
+            type: string
+            enum:
+            - verification_report
+          payload:
+            $ref: '#/components/schemas/VerificationReportPayload'
+    DeliveryUpdateEventIn:
+      description: Delivery status of one allocation line.
+      allOf:
+      - $ref: '#/components/schemas/EventEnvelope'
+      - type: object
+        required:
+        - type
+        - payload
+        properties:
+          type:
+            type: string
+            enum:
+            - delivery_update
+          payload:
+            $ref: '#/components/schemas/DeliveryUpdatePayload'
+    DeliveryUpdateEventOut:
+      description: Delivery status of one allocation line.
+      allOf:
+      - $ref: '#/components/schemas/EventEnvelopeOut'
+      - type: object
+        required:
+        - type
+        - payload
+        properties:
+          type:
+            type: string
+            enum:
+            - delivery_update
+          payload:
+            $ref: '#/components/schemas/DeliveryUpdatePayload'
+    DecisionEventIn:
+      description: A coordinator decision about a plan.
+      allOf:
+      - $ref: '#/components/schemas/EventEnvelope'
+      - type: object
+        required:
+        - type
+        - payload
+        properties:
+          type:
+            type: string
+            enum:
+            - decision
+          payload:
+            $ref: '#/components/schemas/DecisionPayload'
+    DecisionEventOut:
+      description: A coordinator decision about a plan.
+      allOf:
+      - $ref: '#/components/schemas/EventEnvelopeOut'
+      - type: object
+        required:
+        - type
+        - payload
+        properties:
+          type:
+            type: string
+            enum:
+            - decision
+          payload:
+            $ref: '#/components/schemas/DecisionPayload'
+    VolunteerLocationEventIn:
+      description: Volunteer position. No payload; the position is the envelope location field.
+      allOf:
+      - $ref: '#/components/schemas/EventEnvelope'
+      - type: object
+        required:
+        - type
+        - payload
+        - location
+        properties:
+          type:
+            type: string
+            enum:
+            - volunteer_location
+          payload:
+            $ref: '#/components/schemas/VolunteerLocationPayload'
+    VolunteerLocationEventOut:
+      description: Volunteer position. No payload; the position is the envelope location field.
+      allOf:
+      - $ref: '#/components/schemas/EventEnvelopeOut'
+      - type: object
+        required:
+        - type
+        - payload
+        - location
+        properties:
+          type:
+            type: string
+            enum:
+            - volunteer_location
+          payload:
+            $ref: '#/components/schemas/VolunteerLocationPayload'
+    EventIn:
+      oneOf:
+      - $ref: '#/components/schemas/SiteRegisteredEventIn'
+      - $ref: '#/components/schemas/CampStatusEventIn'
+      - $ref: '#/components/schemas/StockReportEventIn'
+      - $ref: '#/components/schemas/ShortageRequestEventIn'
+      - $ref: '#/components/schemas/RoadStatusEventIn'
+      - $ref: '#/components/schemas/WaterLevelEventIn'
+      - $ref: '#/components/schemas/LandslideRiskEventIn'
+      - $ref: '#/components/schemas/TeamDispatchEventIn'
+      - $ref: '#/components/schemas/TaskAcceptedEventIn'
+      - $ref: '#/components/schemas/VerificationReportEventIn'
+      - $ref: '#/components/schemas/DeliveryUpdateEventIn'
+      - $ref: '#/components/schemas/DecisionEventIn'
+      - $ref: '#/components/schemas/VolunteerLocationEventIn'
+      discriminator:
+        propertyName: type
+        mapping:
+          site_registered: '#/components/schemas/SiteRegisteredEventIn'
+          camp_status: '#/components/schemas/CampStatusEventIn'
+          stock_report: '#/components/schemas/StockReportEventIn'
+          shortage_request: '#/components/schemas/ShortageRequestEventIn'
+          road_status: '#/components/schemas/RoadStatusEventIn'
+          water_level: '#/components/schemas/WaterLevelEventIn'
+          landslide_risk: '#/components/schemas/LandslideRiskEventIn'
+          team_dispatch: '#/components/schemas/TeamDispatchEventIn'
+          task_accepted: '#/components/schemas/TaskAcceptedEventIn'
+          verification_report: '#/components/schemas/VerificationReportEventIn'
+          delivery_update: '#/components/schemas/DeliveryUpdateEventIn'
+          decision: '#/components/schemas/DecisionEventIn'
+          volunteer_location: '#/components/schemas/VolunteerLocationEventIn'
+    EventOut:
+      oneOf:
+      - $ref: '#/components/schemas/SiteRegisteredEventOut'
+      - $ref: '#/components/schemas/CampStatusEventOut'
+      - $ref: '#/components/schemas/StockReportEventOut'
+      - $ref: '#/components/schemas/ShortageRequestEventOut'
+      - $ref: '#/components/schemas/RoadStatusEventOut'
+      - $ref: '#/components/schemas/WaterLevelEventOut'
+      - $ref: '#/components/schemas/LandslideRiskEventOut'
+      - $ref: '#/components/schemas/TeamDispatchEventOut'
+      - $ref: '#/components/schemas/TaskAcceptedEventOut'
+      - $ref: '#/components/schemas/VerificationReportEventOut'
+      - $ref: '#/components/schemas/DeliveryUpdateEventOut'
+      - $ref: '#/components/schemas/DecisionEventOut'
+      - $ref: '#/components/schemas/VolunteerLocationEventOut'
+      discriminator:
+        propertyName: type
+        mapping:
+          site_registered: '#/components/schemas/SiteRegisteredEventOut'
+          camp_status: '#/components/schemas/CampStatusEventOut'
+          stock_report: '#/components/schemas/StockReportEventOut'
+          shortage_request: '#/components/schemas/ShortageRequestEventOut'
+          road_status: '#/components/schemas/RoadStatusEventOut'
+          water_level: '#/components/schemas/WaterLevelEventOut'
+          landslide_risk: '#/components/schemas/LandslideRiskEventOut'
+          team_dispatch: '#/components/schemas/TeamDispatchEventOut'
+          task_accepted: '#/components/schemas/TaskAcceptedEventOut'
+          verification_report: '#/components/schemas/VerificationReportEventOut'
+          delivery_update: '#/components/schemas/DeliveryUpdateEventOut'
+          decision: '#/components/schemas/DecisionEventOut'
+          volunteer_location: '#/components/schemas/VolunteerLocationEventOut'
+    Error:
+      type: object
+      required:
+      - error
+      - message
+      properties:
+        error:
+          type: string
+          enum:
+          - invalid_code
+          - validation_error
+          - plan_out_of_date
+          - not_found
+        message:
+          type: string
+        details:
+          type: object
+    Task:
+      type: object
+      additionalProperties: false
+      required:
+      - task_id
+      - kind
+      - camp_id
+      - camp_name
+      - camp_location
+      - status
+      - assigned_to
+      - reason
+      - created_at
+      - accept_by
+      - complete_by
+      properties:
+        task_id:
+          type: string
+        kind:
+          type: string
+          enum:
+          - verify_camp
+        camp_id:
+          type: string
+        camp_name:
+          type: string
+        camp_location:
+          $ref: '#/components/schemas/Location'
+        status:
+          type: string
+          enum:
+          - unassigned
+          - assigned
+          - accepted
+          - completed
+          - unreachable
+          - expired
+        assigned_to:
+          type: string
+          nullable: true
+        reason:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+          pattern: ^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$
+        accept_by:
+          type: string
+          format: date-time
+          pattern: ^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$
+          nullable: true
+        complete_by:
+          type: string
+          format: date-time
+          pattern: ^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$
+          nullable: true
+    StockEntry:
+      type: object
+      additionalProperties: false
+      required:
+      - quantity
+      - unit
+      - days_left
+      properties:
+        quantity:
+          type: number
+          minimum: 0
+        unit:
+          type: string
+          enum:
+          - person_days
+          - kits
+          - pieces
+        days_left:
+          type: number
+          minimum: 0
+          nullable: true
+          description: Only for water and food; null otherwise.
+        as_of:
+          type: string
+          format: date-time
+          pattern: ^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$
+          nullable: true
+    Priority:
+      type: object
+      additionalProperties: false
+      required:
+      - tier
+      - score
+      - reasons
+      properties:
+        tier:
+          type: string
+          enum:
+          - override
+          - high
+          - medium
+          - low
+          description: override = hard-override top tier
+        score:
+          type: number
+          minimum: 0
+          maximum: 100
+        reasons:
+          type: array
+          items:
+            type: string
+    RequestSummary:
+      type: object
+      additionalProperties: false
+      required:
+      - item
+      - quantity_needed
+      - urgency
+      - medical_flag
+      - reported_at
+      properties:
+        item:
+          type: string
+          enum:
+          - water
+          - food
+          - medicine
+          - blankets
+        quantity_needed:
+          type: number
+        urgency:
+          type: string
+          enum:
+          - low
+          - medium
+          - high
+          - critical
+        medical_flag:
+          type: boolean
+        reported_at:
+          type: string
+          format: date-time
+          pattern: ^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$
+    CampState:
+      type: object
+      additionalProperties: false
+      required:
+      - camp_id
+      - name
+      - location
+      - access_difficulty
+      - status
+      - confidence
+      - silent
+      - flags
+      - priority
+      - stock
+      - requests
+      properties:
+        camp_id:
+          type: string
+        name:
+          type: string
+        location:
+          $ref: '#/components/schemas/Location'
+        access_difficulty:
+          type: number
+          minimum: 0
+          maximum: 1
+        headcount:
+          type: integer
+          minimum: 0
+          nullable: true
+        capacity:
+          type: integer
+          minimum: 0
+          nullable: true
+        vulnerable_counts:
+          $ref: '#/components/schemas/VulnerableCounts'
+        stock:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/StockEntry'
+          description: 'Keys: water, food, medicine, blankets.'
+        requests:
+          type: array
+          items:
+            $ref: '#/components/schemas/RequestSummary'
+        status:
+          type: string
+          enum:
+          - confirmed
+          - unconfirmed
+          - uncertain
+        confidence:
+          type: number
+          minimum: 0
+          maximum: 1
+        last_report_at:
+          type: string
+          format: date-time
+          pattern: ^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$
+          nullable: true
+        silent:
+          type: boolean
+        flags:
+          type: array
+          items:
+            type: string
+            enum:
+            - silent
+            - provisional
+            - possible_duplicate
+            - conflicting_reports
+        open_task_id:
+          type: string
+          nullable: true
+        priority:
+          $ref: '#/components/schemas/Priority'
+    DepotState:
+      type: object
+      additionalProperties: false
+      required:
+      - depot_id
+      - name
+      - location
+      - stock
+      properties:
+        depot_id:
+          type: string
+        name:
+          type: string
+        location:
+          $ref: '#/components/schemas/Location'
+        stock:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/StockEntry'
+    RoadState:
+      type: object
+      additionalProperties: false
+      required:
+      - road_id
+      - status
+      - confidence
+      - band
+      - last_report_at
+      - warnings
+      properties:
+        road_id:
+          type: string
+        status:
+          type: string
+          enum:
+          - open
+          - blocked
+          - flooded
+          - unknown
+        confidence:
+          type: number
+          minimum: 0
+          maximum: 1
+        band:
+          type: string
+          enum:
+          - confirmed
+          - unconfirmed
+          - uncertain
+        last_report_at:
+          type: string
+          format: date-time
+          pattern: ^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$
+          nullable: true
+        warnings:
+          type: array
+          items:
+            type: string
+    StateCampsResponse:
+      type: object
+      required:
+      - as_of
+      - state_version
+      - camps
+      properties:
+        as_of:
+          type: string
+          format: date-time
+          pattern: ^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$
+        state_version:
+          type: string
+          description: Changes only when inputs that affect plans change.
+        camps:
+          type: array
+          items:
+            $ref: '#/components/schemas/CampState'
+    StateDepotsResponse:
+      type: object
+      required:
+      - as_of
+      - state_version
+      - depots
+      properties:
+        as_of:
+          type: string
+          format: date-time
+          pattern: ^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$
+        state_version:
+          type: string
+          description: Changes only when inputs that affect plans change.
+        depots:
+          type: array
+          items:
+            $ref: '#/components/schemas/DepotState'
+    StateRoadsResponse:
+      type: object
+      required:
+      - as_of
+      - state_version
+      - roads
+      properties:
+        as_of:
+          type: string
+          format: date-time
+          pattern: ^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$
+        state_version:
+          type: string
+          description: Changes only when inputs that affect plans change.
+        roads:
+          type: array
+          items:
+            $ref: '#/components/schemas/RoadState'
+    EventsPage:
+      type: object
+      required:
+      - events
+      - cursor
+      - has_more
+      properties:
+        events:
+          type: array
+          items:
+            $ref: '#/components/schemas/EventOut'
+        cursor:
+          type: string
+        has_more:
+          type: boolean
+    SyncRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - device_id
+      - user_id
+      - last_cursor
+      - events
+      properties:
+        device_id:
+          type: string
+        user_id:
+          type: string
+        last_cursor:
+          type: string
+          nullable: true
+        events:
+          type: array
+          maxItems: 200
+          items:
+            $ref: '#/components/schemas/EventIn'
+    SyncResponse:
+      type: object
+      required:
+      - accepted
+      - rejected
+      - new_events
+      - tasks
+      - cursor
+      - has_more
+      - server_time
+      properties:
+        accepted:
+          type: array
+          items:
+            type: string
+          description: Event IDs stored. IDs that were already stored are listed here too (idempotent), so the client
+            can drop them from the outbox.
+        rejected:
+          type: array
+          items:
+            type: object
+            required:
+            - id
+            - reason
+            properties:
+              id:
+                type: string
+              reason:
+                type: string
+                enum:
+                - invalid_schema
+                - unknown_type
+                - unknown_subject
+              detail:
+                type: string
+        new_events:
+          type: array
+          items:
+            $ref: '#/components/schemas/EventOut'
+          maxItems: 500
+        tasks:
+          type: array
+          items:
+            $ref: '#/components/schemas/Task'
+          description: Open tasks assigned to user_id (volunteers).
+        cursor:
+          type: string
+        has_more:
+          type: boolean
+        server_time:
+          type: string
+          format: date-time
+          pattern: ^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$
+    JoinRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - code
+      properties:
+        code:
+          type: string
+          minLength: 1
+    JoinResponse:
+      type: object
+      required:
+      - user_id
+      - role
+      - camp_id
+      - display_name
+      properties:
+        user_id:
+          type: string
+        role:
+          type: string
+          enum:
+          - camp_lead
+          - volunteer
+          - coordinator
+        camp_id:
+          type: string
+          nullable: true
+        display_name:
+          type: string
+    PlanAllocation:
+      type: object
+      additionalProperties: false
+      required:
+      - allocation_id
+      - camp_id
+      - item
+      - quantity
+      - unit
+      - provisional
+      - tier
+      - reasons
+      - from_depot_id
+      properties:
+        allocation_id:
+          type: string
+        camp_id:
+          type: string
+        item:
+          type: string
+          enum:
+          - water
+          - food
+          - medicine
+          - blankets
+        quantity:
+          type: number
+          minimum: 0
+        unit:
+          type: string
+          enum:
+          - person_days
+          - kits
+          - pieces
+        provisional:
+          type: boolean
+          description: true for uncertain camps (minimum guarantee pending verification).
+        tier:
+          type: string
+          enum:
+          - override
+          - high
+          - medium
+          - low
+        reasons:
+          type: array
+          items:
+            type: string
+        from_depot_id:
+          type: string
+          nullable: true
+    Shortage:
+      type: object
+      additionalProperties: false
+      required:
+      - camp_id
+      - item
+      - gap
+      - unit
+      properties:
+        camp_id:
+          type: string
+        item:
+          type: string
+          enum:
+          - water
+          - food
+          - medicine
+          - blankets
+        gap:
+          type: number
+        unit:
+          type: string
+          enum:
+          - person_days
+          - kits
+          - pieces
+    Plan:
+      type: object
+      additionalProperties: false
+      required:
+      - plan_id
+      - generated_at
+      - state_version
+      - allocations
+      - shortages
+      - notes
+      properties:
+        plan_id:
+          type: string
+        generated_at:
+          type: string
+          format: date-time
+          pattern: ^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$
+        state_version:
+          type: string
+        allocations:
+          type: array
+          items:
+            $ref: '#/components/schemas/PlanAllocation'
+        shortages:
+          type: array
+          items:
+            $ref: '#/components/schemas/Shortage'
+          description: Unmet need after allocation.
+        notes:
+          type: array
+          items:
+            type: string
+    ApproveRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - plan_id
+      - approved_by
+      properties:
+        plan_id:
+          type: string
+        approved_by:
+          type: string
+    ApproveResponse:
+      type: object
+      required:
+      - decision_event
+      - delivery_events
+      properties:
+        decision_event:
+          $ref: '#/components/schemas/EventOut'
+        delivery_events:
+          type: array
+          items:
+            $ref: '#/components/schemas/EventOut'
+    SimulateRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - changes
+      properties:
+        changes:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            additionalProperties: false
+            required:
+            - type
+            properties:
+              type:
+                type: string
+                enum:
+                - add_population
+                - set_road_status
+              camp_id:
+                type: string
+              count:
+                type: integer
+                minimum: 1
+              road_id:
+                type: string
+              status:
+                type: string
+                enum:
+                - open
+                - blocked
+                - flooded
+                - unknown
+    SimulateResponse:
+      type: object
+      required:
+      - plan
+      - shortages
+      properties:
+        plan:
+          $ref: '#/components/schemas/Plan'
+        shortages:
+          type: array
+          items:
+            $ref: '#/components/schemas/Shortage'
+    RouteResponse:
+      type: object
+      required:
+      - ok
+      - eta
+      - path
+      - warnings
+      properties:
+        ok:
+          type: boolean
+        eta:
+          type: number
+          nullable: true
+          description: Minutes, or null if unknown.
+        path:
+          type: object
+          nullable: true
+          properties:
+            type:
+              type: string
+              enum:
+              - LineString
+            coordinates:
+              type: array
+              items:
+                type: array
+                items:
+                  type: number
+              description: 'GeoJSON order: [lng, lat].'
+        warnings:
+          type: array
+          items:
+            type: string
+    EquityMetrics:
+      type: object
+      required:
+      - min_guarantee_coverage
+      - worst_days_of_supply
+      - need_ratio_min
+      - need_ratio_spread
+      properties:
+        min_guarantee_coverage:
+          type: number
+          minimum: 0
+          maximum: 1
+          description: Share of override and high-tier camps that receive at least the minimum guarantee.
+        worst_days_of_supply:
+          type: number
+          description: Days of supply at the worst-served camp after allocation.
+        need_ratio_min:
+          type: number
+          description: Lowest allocated/need ratio across camps.
+        need_ratio_spread:
+          type: number
+          description: Highest minus lowest allocated/need ratio.
+    DecisionLogEntry:
+      type: object
+      required:
+      - timestamp
+      - plan_id
+      - action
+      - approved_by
+      - reasons
+      properties:
+        timestamp:
+          type: string
+          format: date-time
+          pattern: ^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$
+        plan_id:
+          type: string
+        action:
+          type: string
+          enum:
+          - approved
+          - rejected
+        approved_by:
+          type: string
+        reasons:
+          type: array
+          items:
+            type: string
+    InsightsResponse:
+      type: object
+      required:
+      - as_of
+      - equity
+      - decision_log
+      properties:
+        as_of:
+          type: string
+          format: date-time
+          pattern: ^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$
+        equity:
+          type: object
+          required:
+          - trana
+          - baseline
+          properties:
+            trana:
+              $ref: '#/components/schemas/EquityMetrics'
+            baseline:
+              $ref: '#/components/schemas/EquityMetrics'
+        decision_log:
+          type: array
+          items:
+            $ref: '#/components/schemas/DecisionLogEntry'
+    HealthResponse:
+      type: object
+      required:
+      - status
+      - server_time
+      - contract_version
+      properties:
+        status:
+          type: string
+          enum:
+          - ok
+        server_time:
+          type: string
+          format: date-time
+          pattern: ^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$
+        contract_version:
+          type: string

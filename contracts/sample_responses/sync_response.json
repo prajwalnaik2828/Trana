@@ -1,0 +1,75 @@
+{
+  "accepted": [
+    "830ff5a0-72c7-53e0-8ab1-fa953098f3d9",
+    "8cf2f080-482a-5d92-a2cb-9a82ed438751"
+  ],
+  "rejected": [],
+  "new_events": [
+    {
+      "id": "3a0ce7ca-e3f5-5259-ae0e-e4f6cfdb7629",
+      "type": "road_status",
+      "subject": "road-r1",
+      "payload": {
+        "road_id": "road-r1",
+        "status": "flooded",
+        "photo_tags": [
+          "road_flooded"
+        ],
+        "photo_ref": "62c4d602-8da9-58cc-8c53-13db9fa1bfe8"
+      },
+      "severity": "warning",
+      "source": "volunteer",
+      "author_id": "vol-02",
+      "device_time": "2026-11-20T10:01:05Z",
+      "verified_by": null,
+      "schema_version": "1",
+      "location": {
+        "lat": 12.92,
+        "lng": 74.87
+      },
+      "server_time": "2026-11-20T10:01:06Z",
+      "seq": 13
+    },
+    {
+      "id": "bbefaafe-f802-529d-9bec-3e29e3e1a9bc",
+      "type": "shortage_request",
+      "subject": "camp-d",
+      "payload": {
+        "item": "medicine",
+        "quantity_needed": 12,
+        "urgency": "high",
+        "medical_flag": true,
+        "note": "Insulin and wound dressings"
+      },
+      "severity": "critical",
+      "source": "camp_lead",
+      "author_id": "lead-d1",
+      "device_time": "2026-11-20T10:02:10Z",
+      "verified_by": null,
+      "schema_version": "1",
+      "server_time": "2026-11-20T10:02:11Z",
+      "seq": 14
+    }
+  ],
+  "tasks": [
+    {
+      "task_id": "task-0001",
+      "kind": "verify_camp",
+      "camp_id": "camp-b",
+      "camp_name": "Camp B",
+      "camp_location": {
+        "lat": 12.968,
+        "lng": 74.905
+      },
+      "status": "assigned",
+      "assigned_to": "vol-01",
+      "reason": "No report for 4 minutes (expected every 2)",
+      "created_at": "2026-11-20T10:03:45Z",
+      "accept_by": "2026-11-20T10:06:45Z",
+      "complete_by": "2026-11-20T10:13:45Z"
+    }
+  ],
+  "cursor": "16",
+  "has_more": false,
+  "server_time": "2026-11-20T10:04:41Z"
+}

@@ -1,0 +1,20 @@
+{
+  "id": "59b0240e-92ba-5942-a7a2-2f0e8a494dd6",
+  "type": "decision",
+  "subject": "plan-0007",
+  "payload": {
+    "plan_id": "plan-0007",
+    "action": "approved",
+    "reasons": [
+      "Camp B critical after verification",
+      "Camp D medical emergency"
+    ],
+    "approved_by": "coord-01"
+  },
+  "severity": "info",
+  "source": "coordinator",
+  "author_id": "coord-01",
+  "device_time": "2026-11-20T10:06:00Z",
+  "verified_by": null,
+  "schema_version": "1"
+}

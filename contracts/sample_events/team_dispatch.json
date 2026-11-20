@@ -1,0 +1,16 @@
+{
+  "id": "1fc48e2b-a1aa-5f77-ab20-da75220f24aa",
+  "type": "team_dispatch",
+  "subject": "sector-2",
+  "payload": {
+    "team_id": "team-1",
+    "sector_id": "sector-2",
+    "status": "dispatched"
+  },
+  "severity": "info",
+  "source": "coordinator",
+  "author_id": "coord-01",
+  "device_time": "2026-11-20T10:03:00Z",
+  "verified_by": null,
+  "schema_version": "1"
+}

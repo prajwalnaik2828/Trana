@@ -1,0 +1,72 @@
+{
+  "plan_id": "plan-0007",
+  "generated_at": "2026-11-20T10:04:30Z",
+  "state_version": "sv-0042",
+  "allocations": [
+    {
+      "allocation_id": "alloc-0007-1",
+      "camp_id": "camp-d",
+      "item": "medicine",
+      "quantity": 12,
+      "unit": "kits",
+      "provisional": false,
+      "tier": "override",
+      "reasons": [
+        "Confirmed medical emergency",
+        "Requested 12 kits"
+      ],
+      "from_depot_id": "depot-1"
+    },
+    {
+      "allocation_id": "alloc-0007-2",
+      "camp_id": "camp-b",
+      "item": "water",
+      "quantity": 300,
+      "unit": "person_days",
+      "provisional": true,
+      "tier": "high",
+      "reasons": [
+        "Minimum guarantee (1 day), provisional: camp is silent",
+        "Verification task assigned"
+      ],
+      "from_depot_id": "depot-2"
+    },
+    {
+      "allocation_id": "alloc-0007-3",
+      "camp_id": "camp-d",
+      "item": "water",
+      "quantity": 675,
+      "unit": "person_days",
+      "provisional": false,
+      "tier": "override",
+      "reasons": [
+        "Raises supply from 1.5 to 3.0 days"
+      ],
+      "from_depot_id": "depot-1"
+    },
+    {
+      "allocation_id": "alloc-0007-4",
+      "camp_id": "camp-c",
+      "item": "water",
+      "quantity": 600,
+      "unit": "person_days",
+      "provisional": false,
+      "tier": "medium",
+      "reasons": [
+        "Raises supply from 2.0 to 3.0 days"
+      ],
+      "from_depot_id": "depot-1"
+    }
+  ],
+  "shortages": [
+    {
+      "camp_id": "camp-b",
+      "item": "water",
+      "gap": 300,
+      "unit": "person_days"
+    }
+  ],
+  "notes": [
+    "Road r1 closure unconfirmed: route warning shown"
+  ]
+}

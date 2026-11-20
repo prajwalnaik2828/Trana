@@ -1,0 +1,31 @@
+{
+  "events": [
+    {
+      "id": "3a0ce7ca-e3f5-5259-ae0e-e4f6cfdb7629",
+      "type": "road_status",
+      "subject": "road-r1",
+      "payload": {
+        "road_id": "road-r1",
+        "status": "flooded",
+        "photo_tags": [
+          "road_flooded"
+        ],
+        "photo_ref": "62c4d602-8da9-58cc-8c53-13db9fa1bfe8"
+      },
+      "severity": "warning",
+      "source": "volunteer",
+      "author_id": "vol-02",
+      "device_time": "2026-11-20T10:01:05Z",
+      "verified_by": null,
+      "schema_version": "1",
+      "location": {
+        "lat": 12.92,
+        "lng": 74.87
+      },
+      "server_time": "2026-11-20T10:01:06Z",
+      "seq": 13
+    }
+  ],
+  "cursor": "13",
+  "has_more": false
+}

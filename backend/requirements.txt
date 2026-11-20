@@ -1,0 +1,10 @@
+fastapi
+uvicorn
+pydantic
+sqlalchemy
+networkx
+apscheduler
+reportlab
+pytest
+jsonschema
+httpx

@@ -1,0 +1,19 @@
+{
+  "id": "88fb1167-956f-5aad-ab02-017e09bd56d7",
+  "type": "water_level",
+  "subject": "sector-2",
+  "payload": {
+    "sector_id": "sector-2",
+    "level": "knee"
+  },
+  "severity": "warning",
+  "source": "volunteer",
+  "author_id": "vol-02",
+  "device_time": "2026-11-20T10:01:10Z",
+  "verified_by": null,
+  "schema_version": "1",
+  "location": {
+    "lat": 12.93,
+    "lng": 74.86
+  }
+}

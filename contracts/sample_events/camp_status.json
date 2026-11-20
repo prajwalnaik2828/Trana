@@ -1,0 +1,20 @@
+{
+  "id": "d257ea93-4ea2-560a-a76b-b5f1d605c51c",
+  "type": "camp_status",
+  "subject": "camp-a",
+  "payload": {
+    "headcount": 1000,
+    "capacity": 1200,
+    "vulnerable_counts": {
+      "elderly": 80,
+      "children": 220,
+      "medical": 5
+    }
+  },
+  "severity": "info",
+  "source": "camp_lead",
+  "author_id": "lead-a1",
+  "device_time": "2026-11-20T10:00:20Z",
+  "verified_by": null,
+  "schema_version": "1"
+}

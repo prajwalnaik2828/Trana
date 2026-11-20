@@ -1,0 +1,18 @@
+{
+  "id": "bbefaafe-f802-529d-9bec-3e29e3e1a9bc",
+  "type": "shortage_request",
+  "subject": "camp-d",
+  "payload": {
+    "item": "medicine",
+    "quantity_needed": 12,
+    "urgency": "high",
+    "medical_flag": true,
+    "note": "Insulin and wound dressings"
+  },
+  "severity": "critical",
+  "source": "camp_lead",
+  "author_id": "lead-d1",
+  "device_time": "2026-11-20T10:02:10Z",
+  "verified_by": null,
+  "schema_version": "1"
+}
