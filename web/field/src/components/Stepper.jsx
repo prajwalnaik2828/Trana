@@ -21,6 +21,8 @@ export default function Stepper({
   isCopied = false,
   error = null,
   helperText = null,
+  compact = false,
+  reportedValue = null,
 }) {
   const numValue = value === null || value === undefined || value === '' ? null : Number(value);
 
@@ -44,29 +46,36 @@ export default function Stepper({
   };
 
   return (
-    <div className="flex flex-col gap-1">
+    <div className="flex flex-col gap-1 w-full">
       <div className="flex items-center justify-between">
-        <label htmlFor={id} className="text-sm font-semibold text-gray-800 flex items-center gap-1.5">
+        <label htmlFor={id} className="text-sm font-semibold text-on-surface flex items-center gap-1.5">
           <span>{label}</span>
           {isCopied && (
-            <span className="text-[10px] px-1.5 py-0.2 bg-blue-50 text-blue-700 border border-blue-200 rounded font-normal">
+            <span className="text-[10px] px-1.5 py-0.5 bg-blue-50 text-blue-800 border border-blue-200 rounded-md font-medium">
               copied
             </span>
           )}
         </label>
+        {reportedValue !== null && reportedValue !== undefined && (
+          <span className="text-xs text-on-surface-variant font-medium">
+            reported: {reportedValue}
+          </span>
+        )}
       </div>
 
-      <div className="flex items-center gap-1.5">
+      <div className="flex items-center gap-2">
         {/* Large decrement (-10) */}
-        <button
-          type="button"
-          onClick={() => applyDelta(-STEP_LARGE)}
-          disabled={disabled || numValue === null || numValue <= min}
-          aria-label={`Decrease ${label} by 10`}
-          className="min-h-[48px] min-w-[48px] px-2 rounded-lg bg-gray-200 text-gray-800 font-bold hover:bg-gray-300 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed transition flex items-center justify-center text-xs"
-        >
-          -10
-        </button>
+        {!compact && (
+          <button
+            type="button"
+            onClick={() => applyDelta(-STEP_LARGE)}
+            disabled={disabled || numValue === null || numValue <= min}
+            aria-label={`Decrease ${label} by 10`}
+            className="min-h-[44px] min-w-[40px] px-2 rounded-xl bg-surface-container text-on-surface font-bold hover:bg-surface-container-high active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed transition flex items-center justify-center text-xs cursor-pointer"
+          >
+            -10
+          </button>
+        )}
 
         {/* Small decrement (-1) */}
         <button
@@ -74,9 +83,11 @@ export default function Stepper({
           onClick={() => applyDelta(-STEP_SMALL)}
           disabled={disabled || numValue === null || numValue <= min}
           aria-label={`Decrease ${label} by 1`}
-          className="min-h-[48px] min-w-[48px] px-3 rounded-lg bg-gray-200 text-gray-800 font-bold hover:bg-gray-300 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed transition flex items-center justify-center text-base"
+          className="min-h-[44px] min-w-[44px] px-3 rounded-xl bg-surface-container text-on-surface font-bold hover:bg-surface-container-high active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed transition flex items-center justify-center text-base cursor-pointer"
         >
-          -1
+          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M20 12H4" />
+          </svg>
         </button>
 
         {/* Numeric Input */}
@@ -92,10 +103,10 @@ export default function Stepper({
           disabled={disabled}
           aria-label={label}
           aria-describedby={helperText ? `${id}-helper` : undefined}
-          className={`flex-1 min-h-[48px] text-center font-mono text-lg font-bold border-2 rounded-lg bg-white px-2 focus:outline-none transition ${
+          className={`flex-1 min-h-[44px] text-center font-bold text-lg rounded-xl bg-white px-2 focus:outline-none transition border ${
             error
-              ? 'border-rose-500 focus:border-rose-600 bg-rose-50'
-              : 'border-gray-300 focus:border-sky-600'
+              ? 'border-error focus:border-error bg-error-container/20'
+              : 'border-surface-container-high focus:border-primary-container'
           } ${disabled ? 'opacity-50 cursor-not-allowed' : ''}`}
         />
 
@@ -105,28 +116,32 @@ export default function Stepper({
           onClick={() => applyDelta(STEP_SMALL)}
           disabled={disabled}
           aria-label={`Increase ${label} by 1`}
-          className="min-h-[48px] min-w-[48px] px-3 rounded-lg bg-sky-100 text-sky-900 font-bold hover:bg-sky-200 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed transition flex items-center justify-center text-base"
+          className="min-h-[44px] min-w-[44px] px-3 rounded-xl bg-primary-container text-white font-bold hover:opacity-90 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed transition flex items-center justify-center text-base cursor-pointer"
         >
-          +1
+          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M12 4v16m8-8H4" />
+          </svg>
         </button>
 
         {/* Large increment (+10) */}
-        <button
-          type="button"
-          onClick={() => applyDelta(STEP_LARGE)}
-          disabled={disabled}
-          aria-label={`Increase ${label} by 10`}
-          className="min-h-[48px] min-w-[48px] px-2 rounded-lg bg-sky-100 text-sky-900 font-bold hover:bg-sky-200 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed transition flex items-center justify-center text-xs"
-        >
-          +10
-        </button>
+        {!compact && (
+          <button
+            type="button"
+            onClick={() => applyDelta(STEP_LARGE)}
+            disabled={disabled}
+            aria-label={`Increase ${label} by 10`}
+            className="min-h-[44px] min-w-[40px] px-2 rounded-xl bg-surface-container text-on-surface font-bold hover:bg-surface-container-high active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed transition flex items-center justify-center text-xs cursor-pointer"
+          >
+            +10
+          </button>
+        )}
       </div>
 
       {/* Unit and Helper Text */}
-      <div className="flex items-center justify-between text-xs text-gray-500 px-1">
+      <div className="flex items-center justify-between text-xs text-on-surface-variant px-1 mt-0.5">
         {unit && <span>{unit}</span>}
         {helperText && (
-          <span id={`${id}-helper`} className="text-sky-800 font-medium ml-auto">
+          <span id={`${id}-helper`} className="text-primary-container font-medium ml-auto">
             {helperText}
           </span>
         )}
@@ -134,7 +149,7 @@ export default function Stepper({
 
       {/* Inline Error */}
       {error && (
-        <span role="alert" className="text-xs text-rose-700 font-semibold px-1">
+        <span role="alert" className="text-xs text-error font-semibold px-1">
           {error}
         </span>
       )}

@@ -1,12 +1,14 @@
 // src/screens/Home.jsx
-// Purpose: Authenticated field worker Home screen with camp report entry tile
+// Purpose: Authenticated field worker Home screen with 2x2 grid action tiles matching mobile design
 // Owner: Person B
 
 import React, { useState, useEffect } from 'react';
 import { clearSession } from '../lib/session.js';
-import { t, getLang, setLang, subscribeLang } from '../i18n/index.js';
+import { t, getLang, setLang, subscribeLang, LANGS } from '../i18n/index.js';
 import { db } from '../db/db.js';
 import { effectiveTaskState } from '../lib/tasks.js';
+import { syncOnce } from '../sync/syncClient.js';
+import { formatAsOf } from '../lib/asOf.js';
 
 export default function Home({
   session,
@@ -20,14 +22,16 @@ export default function Home({
   const [guardError, setGuardError] = useState(null);
   const [openTaskCount, setOpenTaskCount] = useState(0);
   const [queuedCount, setQueuedCount] = useState(0);
+  const [lastReportTime, setLastReportTime] = useState(null);
+  const [isSyncing, setIsSyncing] = useState(false);
   const [currentLang, setCurrentLang] = useState(getLang());
 
   useEffect(() => subscribeLang(setCurrentLang), []);
 
-  // Live count of assigned or accepted tasks for volunteer and queued outbox count
+  // Live count of tasks, queued outbox count, and newest camp report
   useEffect(() => {
     let cancelled = false;
-    async function loadCounts() {
+    async function loadData() {
       try {
         const [tasks, events, pending, photos] = await Promise.all([
           db.tasks.toArray(),
@@ -36,21 +40,35 @@ export default function Home({
           db.photos.count(),
         ]);
         if (cancelled) return;
+
         if (session?.role === 'volunteer') {
           const active = (tasks || []).filter((task) => {
             const st = effectiveTaskState(task, events);
             return st === 'assigned' || st === 'accepted';
           });
           setOpenTaskCount(active.length);
+        } else {
+          setOpenTaskCount(0);
         }
+
         setQueuedCount((pending || 0) + (photos || 0));
+
+        // Find last camp report timestamp
+        const campReports = (events || []).filter((e) => e.type === 'camp_status' || e.type === 'stock_report');
+        if (campReports.length > 0) {
+          const sorted = campReports.sort((a, b) => new Date(b.device_time) - new Date(a.device_time));
+          setLastReportTime(sorted[0].device_time);
+        }
       } catch {
-        // Ignore errors
+        // Ignore read errors
       }
     }
-    loadCounts();
+
+    loadData();
+    const interval = setInterval(loadData, 4000);
     return () => {
       cancelled = true;
+      clearInterval(interval);
     };
   }, [session]);
 
@@ -59,6 +77,18 @@ export default function Home({
     if (role === 'volunteer') return t('home.roleVolunteer');
     if (role === 'coordinator') return t('home.roleCoordinator');
     return role;
+  };
+
+  const handleManualSync = async () => {
+    if (isSyncing) return;
+    setIsSyncing(true);
+    try {
+      await syncOnce({ reason: 'home_card', ignoreBackoff: true });
+    } catch {
+      // handled
+    } finally {
+      setIsSyncing(false);
+    }
   };
 
   const handleChangeCode = async () => {
@@ -74,7 +104,7 @@ export default function Home({
         return;
       }
     } catch {
-      // In case db is unavailable, proceed with standard confirm
+      // proceed
     }
 
     const confirmed = window.confirm(t('home.confirmChangeCode'));
@@ -86,167 +116,197 @@ export default function Home({
     }
   };
 
+  const lastReportFormatted = lastReportTime
+    ? formatAsOf(lastReportTime, { now: Date.now() }).ageText
+    : 'No reports yet';
+
   return (
-    <div className="w-full max-w-md mx-auto p-4 flex flex-col gap-6">
-      {/* Worker Identity Card */}
-      <div className="bg-white border border-gray-200 rounded-xl p-5 shadow-sm space-y-4">
-        <div>
-          <h2 className="text-xl font-bold text-gray-900 truncate" title={session?.display_name}>
-            {t('home.hello', { name: session?.display_name || '' })}
-          </h2>
-          <p className="text-sm font-medium text-sky-800 mt-1">
-            {t('home.role', { role: getRoleLabel(session?.role) })}
-          </p>
+    <div className="w-full max-w-md mx-auto p-4 flex flex-col gap-5">
+      {/* 1. GREETING & ROLE HEADER */}
+      <div className="flex flex-col">
+        <h1 className="text-2xl font-black text-primary-container tracking-tight">
+          {t('home.hello', { name: session?.display_name || '' })}
+        </h1>
+        <span className="text-sm font-semibold text-on-surface-variant">
+          {session?.camp_id ? `Camp ${session.camp_id.toUpperCase()} - ` : ''}
+          {getRoleLabel(session?.role)}
+        </span>
+      </div>
+
+      {/* 2. FOUR LARGE ACTION TILES (2 x 2 grid) */}
+      <div className="grid grid-cols-2 gap-3.5">
+        {/* Tile 1: Camp report */}
+        <button
+          type="button"
+          onClick={onOpenCampReport}
+          className="flex flex-col text-left p-4 bg-white rounded-2xl border border-surface-container-high shadow-xs hover:border-surface-container-highest active:bg-surface-container transition justify-between min-h-[148px] cursor-pointer"
+        >
+          <div className="w-12 h-12 rounded-xl bg-surface-container flex items-center justify-center text-primary-container">
+            <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" />
+            </svg>
+          </div>
+          <div className="flex flex-col mt-2">
+            <span className="font-bold text-on-surface text-base">
+              {t('home.campReportTile')}
+            </span>
+            <span className="text-xs text-on-surface-variant truncate">
+              headcount, stock, ...
+            </span>
+          </div>
+        </button>
+
+        {/* Tile 2: Road and water */}
+        <button
+          type="button"
+          onClick={onOpenObservation}
+          className="flex flex-col text-left p-4 bg-white rounded-2xl border border-surface-container-high shadow-xs hover:border-surface-container-highest active:bg-surface-container transition justify-between min-h-[148px] cursor-pointer"
+        >
+          <div className="w-12 h-12 rounded-xl bg-surface-container flex items-center justify-center text-primary-container">
+            <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+            </svg>
+          </div>
+          <div className="flex flex-col mt-2">
+            <span className="font-bold text-on-surface text-base">
+              {t('home.observationTile')}
+            </span>
+            <span className="text-xs text-on-surface-variant truncate">
+              what you see outside
+            </span>
+          </div>
+        </button>
+
+        {/* Tile 3: My tasks */}
+        <button
+          type="button"
+          onClick={onOpenTasks}
+          className="flex flex-col text-left p-4 bg-white rounded-2xl border border-surface-container-high shadow-xs hover:border-surface-container-highest active:bg-surface-container transition justify-between min-h-[148px] relative cursor-pointer"
+        >
+          <div className="flex items-center justify-between w-full">
+            <div className="w-12 h-12 rounded-xl bg-surface-container flex items-center justify-center text-primary-container">
+              <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+            </div>
+            {openTaskCount > 0 && (
+              <span className="px-2 py-0.5 rounded-full bg-error text-white font-bold text-xs shadow-xs">
+                {openTaskCount}
+              </span>
+            )}
+          </div>
+          <div className="flex flex-col mt-2">
+            <span className="font-bold text-on-surface text-base">
+              {t('home.tasksTile')}
+            </span>
+            <span className="text-xs text-on-surface-variant truncate">
+              {openTaskCount > 0 ? `${openTaskCount} waiting` : 'Check assignments'}
+            </span>
+          </div>
+        </button>
+
+        {/* Tile 4: Map */}
+        <button
+          type="button"
+          onClick={onOpenMap}
+          className="flex flex-col text-left p-4 bg-white rounded-2xl border border-surface-container-high shadow-xs hover:border-surface-container-highest active:bg-surface-container transition justify-between min-h-[148px] cursor-pointer"
+        >
+          <div className="w-12 h-12 rounded-xl bg-surface-container flex items-center justify-center text-primary-container">
+            <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+            </svg>
+          </div>
+          <div className="flex flex-col mt-2">
+            <span className="font-bold text-on-surface text-base">
+              {t('home.mapTile')}
+            </span>
+            <span className="text-xs text-on-surface-variant truncate">
+              camps and roads
+            </span>
+          </div>
+        </button>
+      </div>
+
+      {/* 3. OUTBOX SUMMARY WIDGET */}
+      <div className="w-full bg-white rounded-2xl p-4 border border-surface-container-high shadow-xs flex items-center justify-between gap-3">
+        <div
+          className="flex items-center gap-3 min-w-0 cursor-pointer flex-1"
+          onClick={onOpenOutbox}
+        >
+          <div className="w-10 h-10 rounded-xl bg-surface-container flex items-center justify-center text-on-surface-variant shrink-0">
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+          </div>
+          <div className="flex flex-col min-w-0">
+            <span className="font-bold text-on-surface text-sm">
+              {t('home.outboxTile')}
+            </span>
+            <span className="text-xs text-on-surface-variant truncate">
+              {queuedCount > 0 ? `${queuedCount} waiting to send` : 'All synced'}
+            </span>
+          </div>
         </div>
 
-        {session?.role === 'camp_lead' && session?.camp_id && (
-          <div className="p-3 bg-sky-50 border border-sky-100 rounded-lg text-sm text-sky-950 font-mono">
-            {t('home.campId', { campId: session.camp_id })}
-          </div>
-        )}
+        <button
+          type="button"
+          onClick={handleManualSync}
+          disabled={isSyncing}
+          className="h-9 px-3.5 rounded-xl bg-surface-container-high text-primary-container font-semibold text-xs active:bg-surface-container-highest transition cursor-pointer shrink-0 disabled:opacity-40"
+        >
+          {isSyncing ? 'Syncing...' : 'Sync now'}
+        </button>
+      </div>
 
-        {/* Action Tiles */}
-        <div className="pt-2 space-y-3">
-          {session?.role === 'volunteer' && (
+      {/* 4. LAST CAMP REPORT TIMESTAMP */}
+      <div className="w-full bg-surface-container/60 rounded-xl px-4 py-2.5 flex items-center justify-between text-xs text-on-surface-variant font-medium">
+        <span>Last camp report: {lastReportFormatted}</span>
+        <div className="flex items-center gap-1 text-[11px] bg-white/70 px-2 py-0.5 rounded-md border border-surface-container-high">
+          <svg className="w-3 h-3 text-on-surface-variant" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+          <span>as of {lastReportFormatted}</span>
+        </div>
+      </div>
+
+      {/* 5. ERROR ALERT IF GUARD BLOCKS SIGN OUT */}
+      {guardError && (
+        <div role="alert" className="p-3 bg-error-container/40 border border-error text-error text-xs rounded-xl font-medium">
+          {guardError}
+        </div>
+      )}
+
+      {/* 6. BOTTOM ACTIONS: CHANGE CODE & LANGUAGE PICKER */}
+      <div className="flex items-center justify-between pt-2 border-t border-surface-container-high text-xs">
+        <button
+          type="button"
+          onClick={handleChangeCode}
+          className="text-on-surface-variant hover:text-error font-medium underline cursor-pointer"
+        >
+          {t('home.changeCode')}
+        </button>
+
+        <div className="inline-flex rounded-lg bg-surface-container p-0.5 border border-surface-container-high">
+          {[
+            { code: 'en', label: 'EN' },
+            { code: 'kn', label: 'KN' },
+            { code: 'hi', label: 'HI' },
+          ].map(({ code, label }) => (
             <button
+              key={code}
               type="button"
-              onClick={onOpenTasks}
-              className="w-full text-left p-4 rounded-xl bg-gradient-to-r from-amber-600 to-amber-700 text-white shadow-md hover:from-amber-700 hover:to-amber-800 active:scale-[0.99] transition cursor-pointer flex items-center justify-between min-h-[56px]"
+              onClick={() => setLang(code)}
+              className={`px-2 py-0.5 rounded text-[11px] font-bold transition cursor-pointer ${
+                currentLang === code
+                  ? 'bg-primary-container text-white shadow-xs'
+                  : 'text-on-surface-variant hover:text-on-surface'
+              }`}
             >
-              <div>
-                <div className="text-base font-bold flex items-center gap-2">
-                  <span aria-hidden="true">📋</span>
-                  <span>{t('home.tasksTile')}</span>
-                  {openTaskCount > 0 && (
-                    <span className="px-2 py-0.5 text-xs font-bold bg-white text-amber-900 rounded-full shadow-xs">
-                      {openTaskCount}
-                    </span>
-                  )}
-                </div>
-                <div className="text-xs text-amber-100 mt-0.5">
-                  {t('home.tasksTileDesc')}
-                </div>
-              </div>
-              <span className="text-xl font-bold">→</span>
+              {label}
             </button>
-          )}
-
-          {session?.role === 'camp_lead' && (
-            <button
-              type="button"
-              onClick={onOpenCampReport}
-              className="w-full text-left p-4 rounded-xl bg-gradient-to-r from-sky-700 to-sky-800 text-white shadow-md hover:from-sky-800 hover:to-sky-900 active:scale-[0.99] transition cursor-pointer flex items-center justify-between min-h-[56px]"
-            >
-              <div>
-                <div className="text-base font-bold flex items-center gap-2">
-                  <span aria-hidden="true">📋</span>
-                  <span>{t('home.campReportTile')}</span>
-                </div>
-                <div className="text-xs text-sky-100 mt-0.5">
-                  {t('home.campReportTileDesc')}
-                </div>
-              </div>
-              <span className="text-xl font-bold">→</span>
-            </button>
-          )}
-
-          <button
-            type="button"
-            onClick={onOpenObservation}
-            className="w-full text-left p-4 rounded-xl bg-gradient-to-r from-teal-700 to-teal-800 text-white shadow-md hover:from-teal-800 hover:to-teal-900 active:scale-[0.99] transition cursor-pointer flex items-center justify-between min-h-[56px]"
-          >
-            <div>
-              <div className="text-base font-bold flex items-center gap-2">
-                <span aria-hidden="true">🔍</span>
-                <span>{t('home.observationTile')}</span>
-              </div>
-              <div className="text-xs text-teal-100 mt-0.5">
-                {t('home.observationTileDesc')}
-              </div>
-            </div>
-            <span className="text-xl font-bold">→</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={onOpenMap}
-            className="w-full text-left p-4 rounded-xl bg-gradient-to-r from-indigo-700 to-indigo-800 text-white shadow-md hover:from-indigo-800 hover:to-indigo-900 active:scale-[0.99] transition cursor-pointer flex items-center justify-between min-h-[56px]"
-          >
-            <div>
-              <div className="text-base font-bold flex items-center gap-2">
-                <span aria-hidden="true">🗺️</span>
-                <span>{t('home.mapTile')}</span>
-              </div>
-              <div className="text-xs text-indigo-100 mt-0.5">
-                {t('home.mapTileDesc')}
-              </div>
-            </div>
-            <span className="text-xl font-bold">→</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={onOpenOutbox}
-            className="w-full text-left p-4 rounded-xl bg-gradient-to-r from-slate-700 to-slate-800 text-white shadow-md hover:from-slate-800 hover:to-slate-900 active:scale-[0.99] transition cursor-pointer flex items-center justify-between min-h-[56px]"
-          >
-            <div>
-              <div className="text-base font-bold flex items-center gap-2">
-                <span aria-hidden="true">📤</span>
-                <span>{t('home.outboxTile')}</span>
-                {queuedCount > 0 && (
-                  <span className="px-2 py-0.5 text-xs font-bold bg-amber-400 text-amber-950 rounded-full shadow-xs">
-                    {queuedCount}
-                  </span>
-                )}
-              </div>
-              <div className="text-xs text-slate-200 mt-0.5">
-                {t('home.outboxTileDesc')}
-              </div>
-            </div>
-            <span className="text-xl font-bold">→</span>
-          </button>
-        </div>
-
-        {guardError && (
-          <div role="alert" className="p-3 bg-rose-50 border border-rose-200 text-rose-800 text-xs rounded-lg">
-            {guardError}
-          </div>
-        )}
-
-        {/* Language Selector */}
-        <div className="pt-4 border-t border-gray-100 flex flex-wrap items-center justify-between gap-2 text-xs">
-          <span className="font-semibold text-gray-600">Language:</span>
-          <div className="flex gap-1.5" role="group" aria-label="Language selector">
-            {[
-              { code: 'en', label: 'English' },
-              { code: 'kn', label: 'ಕನ್ನಡ' },
-              { code: 'hi', label: 'हिन्दी' },
-            ].map(({ code, label }) => (
-              <button
-                key={code}
-                type="button"
-                onClick={() => setLang(code)}
-                aria-pressed={currentLang === code}
-                className={`min-h-[40px] px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
-                  currentLang === code
-                    ? 'bg-sky-800 text-white shadow-xs'
-                    : 'bg-gray-100 text-gray-700 hover:bg-gray-200 border border-gray-200'
-                }`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="pt-2 flex justify-end">
-          <button
-            type="button"
-            onClick={handleChangeCode}
-            className="min-h-[48px] px-4 py-2 text-sm text-rose-700 hover:text-rose-900 font-semibold underline flex items-center cursor-pointer"
-          >
-            {t('home.changeCode')}
-          </button>
+          ))}
         </div>
       </div>
     </div>

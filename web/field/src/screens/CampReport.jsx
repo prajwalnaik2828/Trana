@@ -1,5 +1,5 @@
 // src/screens/CampReport.jsx
-// Purpose: Camp report entry screen for camp leads
+// Purpose: Camp report entry screen matching mobile design target
 // Owner: Person B
 
 import React, { useState, useEffect, useRef } from 'react';
@@ -41,12 +41,12 @@ export default function CampReport({ session, onBack }) {
   // Role guard
   if (!session || session.role !== 'camp_lead' || !session.camp_id) {
     return (
-      <div className="p-6 bg-white rounded-xl border border-gray-200 text-center space-y-4 max-w-md mx-auto">
-        <p className="text-gray-700">{t('report.notCampLead')}</p>
+      <div className="p-6 bg-white rounded-2xl border border-surface-container-high text-center space-y-4 max-w-md mx-auto my-6">
+        <p className="text-on-surface font-medium">{t('report.notCampLead')}</p>
         <button
           type="button"
           onClick={onBack}
-          className="px-4 py-2 bg-sky-700 text-white rounded font-medium min-h-[48px]"
+          className="px-4 py-2.5 bg-primary-container text-white rounded-xl font-bold min-h-[48px] cursor-pointer"
         >
           {t('join.changeRole')}
         </button>
@@ -61,11 +61,12 @@ export default function CampReport({ session, onBack }) {
   const [lastReportTime, setLastReportTime] = useState(null);
   const [hasEarlierReport, setHasEarlierReport] = useState(false);
 
+  const [selectedReqItem, setSelectedReqItem] = useState('water');
   const [errors, setErrors] = useState({});
   const [showConfirmSheet, setShowConfirmSheet] = useState(false);
   const [activeWarnings, setActiveWarnings] = useState([]);
   const [submitting, setSubmitting] = useState(false);
-  const [savedNotice, setSavedNotice] = useState(null); // { time, eventIds, sent }
+  const [savedNotice, setSavedNotice] = useState(null);
   const [isDirty, setIsDirty] = useState(false);
 
   // 1. Load draft and newest past report on mount
@@ -74,14 +75,12 @@ export default function CampReport({ session, onBack }) {
 
     async function loadInitial() {
       try {
-        // Load draft
         const draftRow = await db.meta.get('draft:camp_report');
         if (draftRow?.value && mounted) {
           setForm(draftRow.value);
           setIsDirty(true);
         }
 
-        // Load newest camp_status for this camp
         const statusEvents = await db.eventLog
           .where('type')
           .equals('camp_status')
@@ -91,7 +90,6 @@ export default function CampReport({ session, onBack }) {
 
         const latestStatus = statusEvents[0] || null;
 
-        // Load newest stock_reports for this camp
         const stockEvents = await db.eventLog
           .where('type')
           .equals('stock_report')
@@ -99,35 +97,37 @@ export default function CampReport({ session, onBack }) {
           .reverse()
           .sortBy('createdAt');
 
-        const latestStockMap = {};
-        for (const se of stockEvents) {
-          const item = se.payload?.item;
-          if (item && latestStockMap[item] === undefined) {
-            latestStockMap[item] = se.payload.quantity;
-          }
-        }
+        const latestStock = stockEvents[0] || null;
 
-        if (latestStatus && mounted) {
+        if (latestStatus || latestStock) {
           setHasEarlierReport(true);
-          const reportObj = {
-            headcount: latestStatus.payload?.headcount,
-            capacity: latestStatus.payload?.capacity ?? null,
-            vulnerable: latestStatus.payload?.vulnerable_counts ?? {},
-            stock: latestStockMap,
+          const combined = {
+            headcount: latestStatus?.payload?.headcount ?? null,
+            capacity: latestStatus?.payload?.capacity ?? null,
+            vulnerable: latestStatus?.payload?.vulnerable_counts ?? {},
+            stock: {
+              water: latestStock?.payload?.stock?.water?.quantity ?? null,
+              food: latestStock?.payload?.stock?.food?.quantity ?? null,
+              medicine: latestStock?.payload?.stock?.medicine?.quantity ?? null,
+              blankets: latestStock?.payload?.stock?.blankets?.quantity ?? null,
+            },
           };
-          setLastReport(reportObj);
+          setLastReport(combined);
 
-          // Check if latestStatus is still pending in outbox
-          const inOutbox = await db.outbox.get(latestStatus.id);
-          setIsLastUnsent(Boolean(inOutbox));
+          const time = latestStatus?.device_time || latestStock?.device_time;
+          if (time) {
+            setLastReportTime(new Date(time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
+          }
 
-          const timeStr = latestStatus.createdAt
-            ? new Date(latestStatus.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-            : null;
-          setLastReportTime(timeStr);
+          const unsentCount = await db.outbox
+            .where('type')
+            .anyOf('camp_status', 'stock_report')
+            .filter((e) => e.subject === session.camp_id)
+            .count();
+          setIsLastUnsent(unsentCount > 0);
         }
       } catch {
-        // ignore db load errors
+        // ignore
       }
     }
 
@@ -137,60 +137,45 @@ export default function CampReport({ session, onBack }) {
     };
   }, [session.camp_id]);
 
-  // 2. Autosave draft to db.meta (debounced 500ms)
+  // 2. Autosave draft with 500ms debounce
+  const debounceTimer = useRef(null);
   useEffect(() => {
     if (!isDirty || savedNotice) return;
 
-    const timer = setTimeout(() => {
-      db.meta.put({ key: 'draft:camp_report', value: form }).catch(() => {});
-    }, DRAFT_SAVE_MS);
-
-    return () => clearTimeout(timer);
-  }, [form, isDirty, savedNotice]);
-
-  // 3. Monitor outbox for saved events to display "Sent" confirmation
-  useEffect(() => {
-    if (!savedNotice || savedNotice.sent) return;
-
-    const interval = setInterval(async () => {
+    if (debounceTimer.current) clearTimeout(debounceTimer.current);
+    debounceTimer.current = setTimeout(async () => {
       try {
-        const remaining = await db.outbox
-          .where('id')
-          .anyOf(savedNotice.eventIds)
-          .count();
-
-        if (remaining === 0) {
-          setSavedNotice((prev) => (prev ? { ...prev, sent: true } : null));
-          clearInterval(interval);
-        }
+        await db.meta.put({ key: 'draft:camp_report', value: form });
       } catch {
         // ignore
       }
-    }, 1500);
+    }, DRAFT_SAVE_MS);
 
-    return () => clearInterval(interval);
-  }, [savedNotice]);
+    return () => {
+      if (debounceTimer.current) clearTimeout(debounceTimer.current);
+    };
+  }, [form, isDirty, savedNotice]);
 
-  // Form field setters
   const updateField = (path, value) => {
     setIsDirty(true);
+    setCopiedFields((prev) => ({ ...prev, [path]: false }));
+
     setForm((prev) => {
-      const next = JSON.parse(JSON.stringify(prev));
+      const next = { ...prev };
       const parts = path.split('.');
-      let cur = next;
-      for (let i = 0; i < parts.length - 1; i++) {
-        cur = cur[parts[i]];
+      if (parts.length === 1) {
+        next[parts[0]] = value;
+      } else if (parts.length === 2) {
+        next[parts[0]] = { ...next[parts[0]], [parts[1]]: value };
+      } else if (parts.length === 3) {
+        next[parts[0]] = {
+          ...next[parts[0]],
+          [parts[1]]: { ...next[parts[0]][parts[1]], [parts[2]]: value },
+        };
       }
-      cur[parts[parts.length - 1]] = value;
       return next;
     });
 
-    // Clear copied status for this field
-    if (copiedFields[path]) {
-      setCopiedFields((prev) => ({ ...prev, [path]: false }));
-    }
-
-    // Clear field-level error
     if (errors[path]) {
       setErrors((prev) => {
         const copy = { ...prev };
@@ -200,7 +185,6 @@ export default function CampReport({ session, onBack }) {
     }
   };
 
-  // "Same as last report" handler
   const handleSameAsLast = () => {
     if (!lastReport) return;
 
@@ -235,7 +219,6 @@ export default function CampReport({ session, onBack }) {
     });
   };
 
-  // Handle Save submission
   const handleSaveAttempt = (e) => {
     e.preventDefault();
     if (submitting) return;
@@ -288,136 +271,123 @@ export default function CampReport({ session, onBack }) {
     }
   };
 
-  const handleBack = () => {
-    if (isDirty && !savedNotice) {
-      const confirmLeave = window.confirm(t('report.backConfirm'));
-      if (!confirmLeave) return;
-    }
-    onBack();
-  };
-
-  // Live helper for stock days
-  const getStockDaysHelper = (item) => {
+  const getDaysLeft = (item) => {
     const hc = Number(form.headcount);
     const qty = form.stock[item];
     if (hc > 0 && qty !== null && qty !== undefined && qty !== '') {
       const days = (Number(qty) / hc).toFixed(1);
-      return t('report.stockDaysHelper', { days, people: hc });
+      return `about ${days} days left`;
     }
     return null;
   };
 
-  return (
-    <div className="w-full max-w-lg mx-auto pb-12 space-y-6">
-      {/* Header Bar */}
-      <div className="flex items-center justify-between pb-3 border-b border-gray-200">
-        <button
-          type="button"
-          onClick={handleBack}
-          className="min-h-[48px] px-3 py-2 text-sky-800 hover:text-sky-950 font-bold flex items-center gap-1 cursor-pointer"
-        >
-          ← <span>{t('report.backToHome')}</span>
-        </button>
+  const currentReq = form.requests[selectedReqItem] || {
+    on: false,
+    quantity_needed: null,
+    urgency: 'medium',
+    medical_flag: false,
+    note: '',
+  };
 
-        <div className="text-right">
-          <h2 className="text-base font-bold text-gray-900">{t('report.title')}</h2>
-          {lastReportTime && (
-            <p className="text-[11px] text-gray-500">
-              {t('report.lastReport', { time: lastReportTime })}{' '}
-              {isLastUnsent && <span className="text-amber-700 font-semibold">{t('report.notSentYet')}</span>}
-            </p>
-          )}
+  return (
+    <div className="w-full max-w-md mx-auto p-4 flex flex-col gap-5 py-4">
+      {/* 1. ATTENTION REQUIRED WARNING BANNER */}
+      {activeWarnings.length > 0 && (
+        <div className="w-full bg-[#fff4e5] border-l-4 border-amber-500 p-3.5 rounded-xl shadow-xs flex items-start gap-3">
+          <svg className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+          </svg>
+          <div className="flex flex-col text-xs text-amber-950">
+            <span className="font-bold uppercase tracking-wider text-[11px] text-amber-900">
+              Attention Required
+            </span>
+            {activeWarnings.map((w, idx) => (
+              <span key={idx} className="font-medium mt-0.5">
+                {t(`warn.${w.code}`, w.vars)}
+              </span>
+            ))}
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Storage full alert */}
       {storageFull && (
-        <div role="alert" className="p-3 bg-rose-100 text-rose-900 text-xs font-semibold rounded-lg">
+        <div role="alert" className="p-3 bg-error-container/40 text-error text-xs font-bold rounded-xl border border-error">
           {t('report.storageFull')}
         </div>
       )}
 
       {/* Post-save notification */}
       {savedNotice && (
-        <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-xl space-y-2 text-emerald-950 shadow-sm">
-          <div className="flex items-center gap-2 font-bold text-sm">
-            <span>✓</span>
-            <span>{t('report.savedNotification', { time: savedNotice.time })}</span>
+        <div className="p-4 bg-white rounded-2xl border border-[#43ab68] space-y-2 shadow-sm text-center">
+          <div className="w-10 h-10 rounded-full bg-[#90f8ad]/40 text-[#005228] flex items-center justify-center mx-auto font-bold text-lg">
+            ✓
           </div>
-          <p className="text-xs text-emerald-800">
-            {savedNotice.sent
-              ? t('report.allSent')
-              : t('report.pendingCountNotice', { count: savedNotice.eventIds.length })}
+          <h3 className="font-bold text-sm text-on-surface">
+            {t('report.savedNotification', { time: savedNotice.time })}
+          </h3>
+          <p className="text-xs text-on-surface-variant">
+            {t('report.pendingCountNotice', { count: savedNotice.eventIds.length })}
           </p>
           <button
             type="button"
             onClick={onBack}
-            className="mt-2 min-h-[44px] px-4 py-2 bg-emerald-700 text-white rounded font-semibold text-xs shadow hover:bg-emerald-800"
+            className="mt-2 min-h-[44px] px-6 py-2 bg-primary-container text-white rounded-xl font-bold text-xs shadow hover:opacity-95 cursor-pointer"
           >
             Done — Return Home
           </button>
         </div>
       )}
 
-      {/* Same as last report button */}
       {!savedNotice && (
-        <div className="bg-sky-50 border border-sky-200 rounded-xl p-3.5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-sm">
-          <div className="text-xs">
-            <span className="font-bold text-sky-950 block">{t('report.sameAsLast')}</span>
-            <span className="text-sky-800 text-[11px]">{t('report.sameAsLastDesc')}</span>
-          </div>
-          <button
-            type="button"
-            onClick={handleSameAsLast}
-            disabled={!hasEarlierReport}
-            title={!hasEarlierReport ? t('report.noEarlierReport') : ''}
-            className="min-h-[48px] px-4 py-2 bg-sky-700 text-white font-semibold text-xs rounded-lg shadow hover:bg-sky-800 disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap self-stretch sm:self-auto cursor-pointer"
-          >
-            {t('report.sameAsLast')}
-          </button>
-        </div>
-      )}
+        <form onSubmit={handleSaveAttempt} className="space-y-5">
+          {/* SECTION 1: HEADCOUNT */}
+          <section className="bg-white rounded-2xl p-4 border border-surface-container-high shadow-xs space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="text-xs font-bold text-on-surface-variant uppercase tracking-wider">
+                {t('report.headcountSection')}
+              </h2>
+            </div>
 
-      {/* Main Report Form */}
-      {!savedNotice && (
-        <form onSubmit={handleSaveAttempt} className="space-y-6">
-          {/* Section 1: Headcount & Capacity */}
-          <section className="bg-white border border-gray-200 rounded-xl p-4 shadow-sm space-y-4">
-            <h3 className="text-sm font-bold text-gray-900 uppercase tracking-wider border-b border-gray-100 pb-2">
-              {t('report.headcountSection')}
-            </h3>
+            <div className="flex flex-col items-center py-2 text-center">
+              <span className="text-xs font-semibold text-on-surface-variant mb-2">
+                Total Registered Evacuees
+              </span>
+              <div className="w-full">
+                <Stepper
+                  id="field-headcount"
+                  label=""
+                  unit="people"
+                  value={form.headcount}
+                  onChange={(val) => updateField('headcount', val)}
+                  isCopied={copiedFields.headcount}
+                  error={errors.headcount ? t(errors.headcount) : null}
+                />
+              </div>
+            </div>
 
-            <Stepper
-              id="field-headcount"
-              label={t('report.headcountLabel')}
-              unit={t('report.headcountUnit')}
-              value={form.headcount}
-              onChange={(val) => updateField('headcount', val)}
-              isCopied={copiedFields.headcount}
-              error={errors.headcount ? t(errors.headcount) : null}
-            />
-
-            <Stepper
-              id="field-capacity"
-              label={t('report.capacityLabel')}
-              unit={t('report.capacityUnit')}
-              value={form.capacity}
-              onChange={(val) => updateField('capacity', val)}
-              isCopied={copiedFields.capacity}
-              error={errors.capacity ? t(errors.capacity) : null}
-            />
+            <div className="pt-2 border-t border-surface-container">
+              <Stepper
+                id="field-capacity"
+                label={t('report.capacityLabel')}
+                unit={t('report.capacityUnit')}
+                value={form.capacity}
+                onChange={(val) => updateField('capacity', val)}
+                isCopied={copiedFields.capacity}
+                error={errors.capacity ? t(errors.capacity) : null}
+              />
+            </div>
           </section>
 
-          {/* Section 2: People Who Need Extra Care */}
-          <section className="bg-white border border-gray-200 rounded-xl p-4 shadow-sm space-y-4">
-            <div>
-              <h3 className="text-sm font-bold text-gray-900 uppercase tracking-wider">
+          {/* SECTION 2: VULNERABLE GROUPS */}
+          <section className="bg-white rounded-2xl p-4 border border-surface-container-high shadow-xs space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="text-xs font-bold text-on-surface-variant uppercase tracking-wider">
                 {t('report.vulnerableSection')}
-              </h3>
-              {/* Privacy Warning */}
-              <p className="text-xs text-amber-800 font-semibold bg-amber-50 p-2 rounded mt-1 border border-amber-200">
-                🔒 {t('report.countsOnly')}
-              </p>
+              </h2>
+              <span className="text-[11px] font-semibold text-on-surface-variant">
+                Counts only, no names
+              </span>
             </div>
 
             <Stepper
@@ -448,37 +418,59 @@ export default function CampReport({ session, onBack }) {
             />
           </section>
 
-          {/* Section 3: Current Supplies On Hand */}
-          <section className="bg-white border border-gray-200 rounded-xl p-4 shadow-sm space-y-4">
-            <h3 className="text-sm font-bold text-gray-900 uppercase tracking-wider border-b border-gray-100 pb-2">
+          {/* SECTION 3: STOCK */}
+          <section className="bg-white rounded-2xl p-4 border border-surface-container-high shadow-xs space-y-4">
+            <h2 className="text-xs font-bold text-on-surface-variant uppercase tracking-wider">
               {t('report.stockSection')}
-            </h3>
+            </h2>
 
-            <Stepper
-              id="stock-water"
-              label={t('report.waterStockLabel')}
-              unit={t('report.unitPersonDays')}
-              value={form.stock.water}
-              onChange={(val) => updateField('stock.water', val)}
-              helperText={getStockDaysHelper('water')}
-              isCopied={copiedFields['stock.water']}
-              error={errors['stock.water'] ? t(errors['stock.water']) : null}
-            />
+            <div>
+              <div className="flex items-center justify-between mb-1">
+                <span className="text-sm font-semibold text-on-surface flex items-center gap-1.5">
+                  <span className="text-blue-600">💧</span> {t('report.waterStockLabel')}
+                </span>
+                {getDaysLeft('water') && (
+                  <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-200">
+                    {getDaysLeft('water')}
+                  </span>
+                )}
+              </div>
+              <Stepper
+                id="stock-water"
+                label=""
+                unit={t('report.unitPersonDays')}
+                value={form.stock.water}
+                onChange={(val) => updateField('stock.water', val)}
+                isCopied={copiedFields['stock.water']}
+                error={errors['stock.water'] ? t(errors['stock.water']) : null}
+              />
+            </div>
 
-            <Stepper
-              id="stock-food"
-              label={t('report.foodStockLabel')}
-              unit={t('report.unitPersonDays')}
-              value={form.stock.food}
-              onChange={(val) => updateField('stock.food', val)}
-              helperText={getStockDaysHelper('food')}
-              isCopied={copiedFields['stock.food']}
-              error={errors['stock.food'] ? t(errors['stock.food']) : null}
-            />
+            <div>
+              <div className="flex items-center justify-between mb-1">
+                <span className="text-sm font-semibold text-on-surface flex items-center gap-1.5">
+                  <span className="text-amber-600">🍲</span> {t('report.foodStockLabel')}
+                </span>
+                {getDaysLeft('food') && (
+                  <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-200">
+                    {getDaysLeft('food')}
+                  </span>
+                )}
+              </div>
+              <Stepper
+                id="stock-food"
+                label=""
+                unit={t('report.unitPersonDays')}
+                value={form.stock.food}
+                onChange={(val) => updateField('stock.food', val)}
+                isCopied={copiedFields['stock.food']}
+                error={errors['stock.food'] ? t(errors['stock.food']) : null}
+              />
+            </div>
 
             <Stepper
               id="stock-medicine"
-              label={t('report.medicineStockLabel')}
+              label={`💊 ${t('report.medicineStockLabel')}`}
               unit={t('report.unitKits')}
               value={form.stock.medicine}
               onChange={(val) => updateField('stock.medicine', val)}
@@ -488,7 +480,7 @@ export default function CampReport({ session, onBack }) {
 
             <Stepper
               id="stock-blankets"
-              label={t('report.blanketsStockLabel')}
+              label={`🛏️ ${t('report.blanketsStockLabel')}`}
               unit={t('report.unitPieces')}
               value={form.stock.blankets}
               onChange={(val) => updateField('stock.blankets', val)}
@@ -497,126 +489,139 @@ export default function CampReport({ session, onBack }) {
             />
           </section>
 
-          {/* Section 4: Do You Need Supplies? */}
-          <section className="bg-white border border-gray-200 rounded-xl p-4 shadow-sm space-y-4">
-            <h3 className="text-sm font-bold text-gray-900 uppercase tracking-wider border-b border-gray-100 pb-2">
+          {/* SECTION 4: REQUEST SUPPLIES */}
+          <section className="bg-white rounded-2xl p-4 border border-surface-container-high shadow-xs space-y-4">
+            <h2 className="text-xs font-bold text-on-surface-variant uppercase tracking-wider">
               {t('report.requestsSection')}
-            </h3>
+            </h2>
 
-            {ITEMS.map((item) => {
-              const req = form.requests[item] || {};
-              const itemTitle = t(`report.${item}StockLabel`);
-
-              return (
-                <div
-                  key={item}
-                  className={`border rounded-xl p-3.5 transition space-y-3 ${
-                    req.on ? 'border-sky-400 bg-sky-50/40' : 'border-gray-200 bg-gray-50/50'
-                  }`}
-                >
-                  <label className="flex items-center justify-between cursor-pointer min-h-[40px]">
-                    <span className="font-bold text-sm text-gray-800">
-                      {t('report.requestToggle', { item: itemTitle })}
-                    </span>
-                    <input
-                      type="checkbox"
-                      checked={Boolean(req.on)}
-                      onChange={(e) => updateField(`requests.${item}.on`, e.target.checked)}
-                      className="w-5 h-5 accent-sky-700 rounded cursor-pointer"
-                    />
-                  </label>
-
-                  {req.on && (
-                    <div className="space-y-3 pt-2 border-t border-sky-100">
-                      <Stepper
-                        id={`request-qty-${item}`}
-                        label={t('report.requestQty')}
-                        value={req.quantity_needed}
-                        min={1}
-                        onChange={(val) => updateField(`requests.${item}.quantity_needed`, val)}
-                        error={
-                          errors[`requests.${item}.quantity_needed`]
-                            ? t(errors[`requests.${item}.quantity_needed`])
-                            : null
+            {/* Select Item Chips */}
+            <div className="space-y-1.5">
+              <span className="text-xs font-semibold text-on-surface-variant">
+                Select Item
+              </span>
+              <div className="flex flex-wrap gap-2">
+                {ITEMS.map((item) => {
+                  const isSelected = selectedReqItem === item;
+                  const isRequested = Boolean(form.requests[item]?.on);
+                  return (
+                    <button
+                      key={item}
+                      type="button"
+                      onClick={() => {
+                        setSelectedReqItem(item);
+                        if (!form.requests[item]?.on) {
+                          updateField(`requests.${item}.on`, true);
                         }
-                      />
+                      }}
+                      className={`px-4 py-2 rounded-full text-xs font-bold transition cursor-pointer capitalize flex items-center gap-1.5 ${
+                        isSelected
+                          ? 'bg-primary-container text-white shadow-xs'
+                          : isRequested
+                          ? 'bg-amber-100 text-amber-900 border border-amber-300'
+                          : 'bg-surface-container text-on-surface hover:bg-surface-container-high'
+                      }`}
+                    >
+                      <span>{item}</span>
+                      {isRequested && (
+                        <span className="w-1.5 h-1.5 rounded-full bg-amber-600"></span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
 
-                      {/* Urgency Selector */}
-                      <div>
-                        <span className="block text-xs font-semibold text-gray-700 mb-1">
-                          {t('report.urgencyLabel')}
-                        </span>
-                        <div className="grid grid-cols-4 gap-1">
-                          {['low', 'medium', 'high', 'critical'].map((u) => (
-                            <button
-                              key={u}
-                              type="button"
-                              onClick={() => updateField(`requests.${item}.urgency`, u)}
-                              className={`min-h-[48px] py-2 px-1 text-xs font-bold rounded-lg border transition ${
-                                req.urgency === u
-                                  ? u === 'critical'
-                                    ? 'bg-rose-700 text-white border-rose-700'
-                                    : u === 'high'
-                                    ? 'bg-amber-600 text-white border-amber-600'
-                                    : 'bg-sky-700 text-white border-sky-700'
-                                  : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-100'
-                              }`}
-                            >
-                              {t(`report.urgency${u.charAt(0).toUpperCase() + u.slice(1)}`)}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
+            {/* Selected item controls */}
+            <div className="pt-2 border-t border-surface-container space-y-4">
+              <Stepper
+                id={`request-qty-${selectedReqItem}`}
+                label={`Quantity Requested (${selectedReqItem})`}
+                value={currentReq.quantity_needed}
+                min={1}
+                onChange={(val) => updateField(`requests.${selectedReqItem}.quantity_needed`, val)}
+                error={
+                  errors[`requests.${selectedReqItem}.quantity_needed`]
+                    ? t(errors[`requests.${selectedReqItem}.quantity_needed`])
+                    : null
+                }
+              />
 
-                      {/* Medical emergency checkbox */}
-                      <label className="flex items-center gap-2 cursor-pointer min-h-[48px] px-2 bg-white rounded-lg border border-gray-200">
-                        <input
-                          type="checkbox"
-                          checked={Boolean(req.medical_flag)}
-                          onChange={(e) => updateField(`requests.${item}.medical_flag`, e.target.checked)}
-                          className="w-5 h-5 accent-rose-700 rounded cursor-pointer"
-                        />
-                        <span className="text-xs font-bold text-rose-800">
-                          🚨 {t('report.medicalEmergency')}
-                        </span>
-                      </label>
-
-                      {/* Note field with character counter */}
-                      <div className="space-y-1">
-                        <div className="flex items-center justify-between text-xs text-gray-600">
-                          <label htmlFor={`req-note-${item}`}>{t('report.noteLabel')}</label>
-                          <span>{t('report.noteCharCount', { current: (req.note || '').length })}</span>
-                        </div>
-                        <input
-                          id={`req-note-${item}`}
-                          type="text"
-                          maxLength={280}
-                          value={req.note || ''}
-                          onChange={(e) => updateField(`requests.${item}.note`, e.target.value)}
-                          placeholder={t('report.notePlaceholder')}
-                          className="w-full min-h-[44px] px-3 py-1.5 text-xs border rounded-lg bg-white focus:outline-none focus:border-sky-600"
-                        />
-                        {errors[`requests.${item}.note`] && (
-                          <span role="alert" className="text-xs text-rose-600 font-semibold block">
-                            {t(errors[`requests.${item}.note`])}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  )}
+              {/* Urgency Level */}
+              <div className="space-y-1.5">
+                <span className="text-xs font-semibold text-on-surface-variant">
+                  Urgency Level
+                </span>
+                <div className="grid grid-cols-4 gap-1.5 p-1 bg-surface-container rounded-xl">
+                  {['low', 'medium', 'high', 'critical'].map((u) => (
+                    <button
+                      key={u}
+                      type="button"
+                      onClick={() => updateField(`requests.${selectedReqItem}.urgency`, u)}
+                      className={`py-2 text-xs font-bold rounded-lg transition capitalize cursor-pointer ${
+                        currentReq.urgency === u
+                          ? u === 'critical'
+                            ? 'bg-error text-white shadow-xs'
+                            : u === 'high'
+                            ? 'bg-amber-500 text-white shadow-xs'
+                            : 'bg-white text-primary-container shadow-xs'
+                          : 'text-on-surface-variant hover:text-on-surface'
+                      }`}
+                    >
+                      {u}
+                    </button>
+                  ))}
                 </div>
-              );
-            })}
+              </div>
+
+              {/* Medical emergency toggle */}
+              <label className="flex items-center justify-between p-3 rounded-xl bg-surface-container/60 cursor-pointer">
+                <div className="flex flex-col">
+                  <span className="text-xs font-bold text-on-surface">
+                    Medical emergency
+                  </span>
+                  <span className="text-[11px] text-on-surface-variant">
+                    Alert field dispatch clinic
+                  </span>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={Boolean(currentReq.medical_flag)}
+                  onChange={(e) => updateField(`requests.${selectedReqItem}.medical_flag`, e.target.checked)}
+                  className="w-5 h-5 accent-primary cursor-pointer"
+                />
+              </label>
+            </div>
           </section>
 
-          {/* Save Button */}
-          <button
-            type="submit"
-            disabled={submitting}
-            className="w-full min-h-[56px] px-6 py-4 rounded-xl bg-sky-700 text-white font-bold text-lg shadow-md hover:bg-sky-800 active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed transition flex items-center justify-center gap-2 cursor-pointer"
-          >
-            <span>{submitting ? t('report.savingBtn') : t('report.saveBtn')}</span>
-          </button>
+          {/* 5. BOTTOM ACTIONS */}
+          <div className="flex flex-col gap-3 pt-2">
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={handleSameAsLast}
+                disabled={!hasEarlierReport}
+                className="flex-1 min-h-[48px] px-3 py-2.5 rounded-xl border border-surface-container-high bg-white text-primary-container font-semibold text-xs hover:bg-surface-container disabled:opacity-40 transition cursor-pointer"
+              >
+                Same as last report
+              </button>
+
+              <button
+                type="submit"
+                disabled={submitting}
+                className="flex-[2] min-h-[48px] px-6 py-2.5 rounded-xl bg-primary-container text-white font-bold text-sm shadow hover:opacity-95 active:scale-[0.99] disabled:opacity-50 transition flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4" />
+                </svg>
+                <span>{submitting ? t('report.savingBtn') : t('report.saveBtn')}</span>
+              </button>
+            </div>
+
+            <p className="text-[11px] text-center text-on-surface-variant">
+              Saved on this phone. It will be sent when you have signal.
+            </p>
+          </div>
         </form>
       )}
 
@@ -629,14 +634,14 @@ export default function CampReport({ session, onBack }) {
         >
           <div className="w-full max-w-md bg-white rounded-2xl p-5 shadow-2xl space-y-4 max-h-[85vh] overflow-y-auto">
             <div>
-              <h3 className="text-lg font-bold text-gray-900 flex items-center gap-2">
+              <h3 className="text-base font-bold text-on-surface flex items-center gap-2">
                 <span className="text-amber-600">⚠️</span>
                 <span>{t('report.saveConfirmTitle')}</span>
               </h3>
-              <p className="text-xs text-gray-600 mt-1">{t('report.saveConfirmDesc')}</p>
+              <p className="text-xs text-on-surface-variant mt-1">{t('report.saveConfirmDesc')}</p>
             </div>
 
-            <div className="space-y-2 bg-amber-50 p-3 rounded-xl border border-amber-200">
+            <div className="space-y-2 bg-[#fff4e5] p-3 rounded-xl border border-amber-200">
               {activeWarnings.map((w, idx) => (
                 <div key={idx} className="text-xs text-amber-950 flex items-start gap-2">
                   <span className="font-bold">•</span>
@@ -650,14 +655,14 @@ export default function CampReport({ session, onBack }) {
                 type="button"
                 onClick={executeSave}
                 disabled={submitting}
-                className="w-full min-h-[48px] px-4 py-2 bg-sky-700 text-white font-bold text-sm rounded-xl shadow hover:bg-sky-800 cursor-pointer"
+                className="w-full min-h-[48px] px-4 py-2 bg-primary-container text-white font-bold text-sm rounded-xl shadow hover:opacity-95 cursor-pointer"
               >
                 {t('report.saveAnyway')}
               </button>
               <button
                 type="button"
                 onClick={() => setShowConfirmSheet(false)}
-                className="w-full min-h-[48px] px-4 py-2 bg-gray-100 text-gray-800 font-semibold text-sm rounded-xl hover:bg-gray-200 cursor-pointer"
+                className="w-full min-h-[48px] px-4 py-2 bg-surface-container text-on-surface font-semibold text-sm rounded-xl hover:bg-surface-container-high cursor-pointer"
               >
                 {t('report.goBack')}
               </button>

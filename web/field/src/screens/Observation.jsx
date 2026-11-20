@@ -53,11 +53,10 @@ export default function Observation({ session, onBack }) {
   const cameraInputRef = useRef(null);
   const galleryInputRef = useRef(null);
 
-  // Roads and sectors lists (with stateCache fallback)
+  // Roads and sectors lists
   const [roadsList, setRoadsList] = useState(ROAD_IDS);
   const [sectorsList, setSectorsList] = useState(SECTOR_IDS);
 
-  // Load cached roads / sectors if available
   useEffect(() => {
     let cancelled = false;
     async function loadCachedLocations() {
@@ -73,7 +72,7 @@ export default function Observation({ session, onBack }) {
           if (cachedSectors.data[0]?.id) setSectorId(cachedSectors.data[0].id);
         }
       } catch {
-        // Fallback to demoIds
+        // Fallback
       }
     }
     loadCachedLocations();
@@ -82,7 +81,6 @@ export default function Observation({ session, onBack }) {
     };
   }, []);
 
-  // Revoke preview URL on unmount or photo change
   useEffect(() => {
     return () => {
       if (photoPreview) {
@@ -91,12 +89,9 @@ export default function Observation({ session, onBack }) {
     };
   }, [photoPreview]);
 
-  // Handle photo file selection
   const handlePhotoSelected = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
-
-    // Reset inputs so same file can be re-selected if desired
     e.target.value = '';
 
     setIsProcessingPhoto(true);
@@ -140,7 +135,6 @@ export default function Observation({ session, onBack }) {
     );
   };
 
-  // Submit observation
   const handleSubmit = async (e) => {
     e.preventDefault();
     setErrors({});
@@ -206,7 +200,6 @@ export default function Observation({ session, onBack }) {
         hasPhoto: Boolean(photoBlob),
       });
 
-      // Reset form fields
       setRoadStatus('');
       setWaterLevel('');
       handleRemovePhoto();
@@ -217,393 +210,413 @@ export default function Observation({ session, onBack }) {
     }
   };
 
-  const handleBack = () => {
-    const hasUnsavedWork = roadStatus !== '' || waterLevel !== '' || photoBlob !== null;
-    if (hasUnsavedWork) {
-      if (!window.confirm(t('report.backConfirm'))) {
-        return;
-      }
-    }
-    onBack();
+  const depthDetails = {
+    ankle: { label: 'Ankle', desc: 'Ground surface water', level: '10-15 cm' },
+    knee: { label: 'Knee', desc: 'Lower leg submersion', level: '40-50 cm' },
+    waist: { label: 'Waist', desc: 'Mid-body height', level: '90-100 cm' },
+    chest: { label: 'Chest', desc: 'Deep body level', level: '130-140 cm' },
+    above_chest: { label: 'Above chest', desc: 'High water mark', level: '> 150 cm' },
   };
 
+  const roadConditions = [
+    {
+      key: 'open',
+      title: 'Open',
+      desc: 'Clear to pass',
+      color: 'text-emerald-700 bg-emerald-500/10 border-emerald-500/30',
+      icon: (
+        <svg className="w-5 h-5 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M5 13l4 4L19 7" />
+        </svg>
+      ),
+    },
+    {
+      key: 'blocked',
+      title: 'Blocked',
+      desc: 'Cannot pass',
+      color: 'text-rose-700 bg-rose-500/10 border-rose-500/30',
+      icon: (
+        <svg className="w-5 h-5 text-rose-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M6 18L18 6M6 6l12 12" />
+        </svg>
+      ),
+    },
+    {
+      key: 'flooded',
+      title: 'Flooded',
+      desc: 'Water on road',
+      color: 'text-blue-700 bg-blue-500/10 border-blue-500/30',
+      icon: (
+        <svg className="w-5 h-5 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 15a4 4 0 004 4h10a4 4 0 004-4M3 9a4 4 0 014-4h10a4 4 0 014 4" />
+        </svg>
+      ),
+    },
+    {
+      key: 'unknown',
+      title: 'Unknown',
+      desc: 'Not checked',
+      color: 'text-stone-700 bg-stone-500/10 border-stone-500/30',
+      icon: (
+        <svg className="w-5 h-5 text-stone-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01" />
+        </svg>
+      ),
+    },
+  ];
+
   return (
-    <div className="w-full max-w-md mx-auto p-4 flex flex-col gap-5 pb-16">
-      {/* Top Bar with Back and Title */}
-      <div className="flex items-center justify-between">
-        <button
-          type="button"
-          onClick={handleBack}
-          className="min-h-[48px] px-3 py-2 text-sm text-sky-800 font-semibold flex items-center gap-1 cursor-pointer"
-        >
-          <span>←</span>
-          <span>{t('obs.backToHome')}</span>
-        </button>
-        <span className="text-xs font-mono text-gray-500">
-          {session?.role === 'volunteer' ? t('home.roleVolunteer') : t('home.roleCampLead')}
-        </span>
-      </div>
-
-      <div>
-        <h2 className="text-2xl font-bold text-gray-900">{t('obs.title')}</h2>
-        <p className="text-sm text-gray-600 mt-1">{t('obs.subtitle')}</p>
-      </div>
-
-      {storageFull && (
-        <div role="alert" className="p-3 bg-amber-50 border border-amber-200 text-amber-900 rounded-lg text-sm">
-          {t('report.storageFull')}
-        </div>
-      )}
-
-      {/* Observation Type Selector (Tabs) */}
-      <div className="grid grid-cols-2 gap-2 p-1 bg-gray-200 rounded-xl">
+    <div className="w-full max-w-md mx-auto p-4 flex flex-col gap-5 py-4">
+      {/* 1. SEGMENTED TAB SWITCHER */}
+      <div className="grid grid-cols-2 gap-1.5 p-1 bg-surface-container rounded-2xl border border-surface-container-high">
         <button
           type="button"
           onClick={() => {
             setObsType('road');
+            setErrors({});
             setSavedNotice(null);
           }}
-          className={`min-h-[48px] rounded-lg font-bold text-sm transition cursor-pointer flex items-center justify-center gap-2 ${
+          className={`py-2.5 rounded-xl font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer ${
             obsType === 'road'
-              ? 'bg-white text-sky-900 shadow-sm'
-              : 'text-gray-700 hover:text-gray-900'
+              ? 'bg-primary-container text-white shadow-xs'
+              : 'text-on-surface-variant hover:text-on-surface'
           }`}
         >
-          <span>🛣️</span>
-          <span>{t('obs.typeRoad')}</span>
+          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+          </svg>
+          <span>Road</span>
         </button>
 
         <button
           type="button"
           onClick={() => {
             setObsType('water');
+            setErrors({});
             setSavedNotice(null);
           }}
-          className={`min-h-[48px] rounded-lg font-bold text-sm transition cursor-pointer flex items-center justify-center gap-2 ${
+          className={`py-2.5 rounded-xl font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer ${
             obsType === 'water'
-              ? 'bg-white text-sky-900 shadow-sm'
-              : 'text-gray-700 hover:text-gray-900'
+              ? 'bg-primary-container text-white shadow-xs'
+              : 'text-on-surface-variant hover:text-on-surface'
           }`}
         >
-          <span>🌊</span>
-          <span>{t('obs.typeWater')}</span>
+          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
+          </svg>
+          <span>Water level</span>
         </button>
       </div>
 
-      {/* Success Notification Banner */}
-      {savedNotice && (
-        <div role="status" className="p-4 bg-emerald-50 border border-emerald-200 rounded-xl space-y-2">
-          <div className="text-sm font-bold text-emerald-900 flex items-center gap-2">
-            <span>✅</span>
-            <span>{t('obs.savedNotification', { time: savedNotice.time })}</span>
-          </div>
-          <div className="text-xs text-emerald-800">
-            {t('obs.pendingCountNotice', { count: savedNotice.count })}
-          </div>
-          {savedNotice.hasPhoto && (
-            <div className="text-xs text-emerald-700 flex items-center gap-1 font-medium">
-              <span>📷</span>
-              <span>{t('obs.photoQueued')}</span>
-            </div>
-          )}
+      {/* Storage full alert */}
+      {storageFull && (
+        <div role="alert" className="p-3 bg-error-container/40 text-error text-xs font-bold rounded-xl border border-error">
+          {t('report.storageFull')}
         </div>
       )}
 
-      {/* Main Form */}
-      <form onSubmit={handleSubmit} className="space-y-6">
-        {/* ROAD OBSERVATION SECTION */}
+      {/* Post-save notification */}
+      {savedNotice && (
+        <div className="p-4 bg-white rounded-2xl border border-[#43ab68] space-y-2 shadow-xs text-center">
+          <div className="w-10 h-10 rounded-full bg-[#90f8ad]/40 text-[#005228] flex items-center justify-center mx-auto font-bold text-lg">
+            ✓
+          </div>
+          <h3 className="font-bold text-sm text-on-surface">
+            {t('obs.savedTitle')}
+          </h3>
+          <p className="text-xs text-on-surface-variant">
+            {t('obs.savedDesc', { time: savedNotice.time, count: savedNotice.count })}
+          </p>
+        </div>
+      )}
+
+      <form onSubmit={handleSubmit} className="space-y-5">
+        {/* ================= ROAD TAB ================= */}
         {obsType === 'road' && (
-          <div className="bg-white border border-gray-200 rounded-xl p-5 shadow-sm space-y-5">
-            <div>
-              <label htmlFor="road-select" className="block text-sm font-bold text-gray-800 mb-1">
-                {t('obs.roadSection')}
+          <>
+            {/* Which road? */}
+            <div className="bg-white rounded-2xl p-4 border border-surface-container-high shadow-xs space-y-2">
+              <label htmlFor="select-road" className="text-xs font-bold text-on-surface-variant">
+                Which road?
               </label>
               <select
-                id="road-select"
+                id="select-road"
                 value={roadId}
                 onChange={(e) => setRoadId(e.target.value)}
-                className="w-full min-h-[48px] p-3 border border-gray-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-sky-500 font-medium"
+                className="w-full min-h-[46px] px-3.5 rounded-xl bg-surface-container/60 border border-surface-container-high text-on-surface font-semibold text-sm focus:outline-none focus:border-primary-container cursor-pointer"
               >
                 {roadsList.map((r) => (
-                  <option key={r.id} value={r.id}>
-                    {r.label || r.id}
+                  <option key={r.id || r.road_id} value={r.id || r.road_id}>
+                    {r.name || r.id || r.road_id}
                   </option>
                 ))}
               </select>
-              {errors.road && <p className="text-xs text-rose-600 mt-1">{errors.road}</p>}
+              {errors.road && (
+                <span className="text-xs text-error font-medium">{errors.road}</span>
+              )}
             </div>
 
-            <div>
-              <span className="block text-sm font-bold text-gray-800 mb-2">
-                {t('obs.statusSelect')}
+            {/* Road condition */}
+            <div className="bg-white rounded-2xl p-4 border border-surface-container-high shadow-xs space-y-3">
+              <span className="text-xs font-bold text-on-surface-variant block">
+                Road condition
               </span>
-              <div className="grid grid-cols-2 gap-2.5">
-                {ROAD_STATUSES.map((status) => {
-                  const isSelected = roadStatus === status;
-                  let colorClass = 'border-gray-200 bg-gray-50 text-gray-800';
-                  if (isSelected) {
-                    if (status === 'blocked' || status === 'flooded') {
-                      colorClass = 'border-rose-600 bg-rose-50 text-rose-950 font-bold ring-2 ring-rose-500';
-                    } else if (status === 'open') {
-                      colorClass = 'border-emerald-600 bg-emerald-50 text-emerald-950 font-bold ring-2 ring-emerald-500';
-                    } else {
-                      colorClass = 'border-sky-600 bg-sky-50 text-sky-950 font-bold ring-2 ring-sky-500';
-                    }
-                  }
-
-                  const getStatusLabel = (s) => {
-                    if (s === 'open') return t('obs.statusOpen');
-                    if (s === 'blocked') return t('obs.statusBlocked');
-                    if (s === 'flooded') return t('obs.statusFlooded');
-                    return t('obs.statusUnknown');
-                  };
-
-                  const getStatusIcon = (s) => {
-                    if (s === 'open') return '🟢';
-                    if (s === 'blocked') return '⛔';
-                    if (s === 'flooded') return '🌊';
-                    return '❓';
-                  };
-
+              <div className="grid grid-cols-2 gap-3">
+                {roadConditions.map((cond) => {
+                  const isSelected = roadStatus === cond.key;
                   return (
                     <button
-                      key={status}
+                      key={cond.key}
                       type="button"
-                      onClick={() => setRoadStatus(status)}
-                      className={`min-h-[54px] p-3 border rounded-xl flex items-center gap-2.5 text-left text-sm transition cursor-pointer ${colorClass}`}
-                    >
-                      <span className="text-base" aria-hidden="true">
-                        {getStatusIcon(status)}
-                      </span>
-                      <span className="leading-tight">{getStatusLabel(status)}</span>
-                    </button>
-                  );
-                })}
-              </div>
-              {errors.status && <p className="text-xs text-rose-600 mt-1.5">{errors.status}</p>}
-            </div>
-          </div>
-        )}
-
-        {/* WATER OBSERVATION SECTION */}
-        {obsType === 'water' && (
-          <div className="bg-white border border-gray-200 rounded-xl p-5 shadow-sm space-y-5">
-            <div>
-              <label htmlFor="sector-select" className="block text-sm font-bold text-gray-800 mb-1">
-                {t('obs.waterSection')}
-              </label>
-              <select
-                id="sector-select"
-                value={sectorId}
-                onChange={(e) => setSectorId(e.target.value)}
-                className="w-full min-h-[48px] p-3 border border-gray-300 rounded-lg text-sm bg-white focus:ring-2 focus:ring-sky-500 font-medium"
-              >
-                {sectorsList.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.label || s.id}
-                  </option>
-                ))}
-              </select>
-              {errors.sector && <p className="text-xs text-rose-600 mt-1">{errors.sector}</p>}
-            </div>
-
-            <div>
-              <span className="block text-sm font-bold text-gray-800 mb-2">
-                {t('obs.levelSelect')}
-              </span>
-              <div className="flex flex-col gap-2">
-                {WATER_LEVELS.map((level) => {
-                  const isSelected = waterLevel === level;
-                  let colorClass = 'border-gray-200 bg-gray-50 text-gray-800';
-                  if (isSelected) {
-                    if (level === 'chest' || level === 'above_chest') {
-                      colorClass = 'border-rose-600 bg-rose-50 text-rose-950 font-bold ring-2 ring-rose-500';
-                    } else {
-                      colorClass = 'border-sky-600 bg-sky-50 text-sky-950 font-bold ring-2 ring-sky-500';
-                    }
-                  }
-
-                  const getLevelLabel = (l) => {
-                    if (l === 'ankle') return t('obs.levelAnkle');
-                    if (l === 'knee') return t('obs.levelKnee');
-                    if (l === 'waist') return t('obs.levelWaist');
-                    if (l === 'chest') return t('obs.levelChest');
-                    return t('obs.levelAboveChest');
-                  };
-
-                  return (
-                    <button
-                      key={level}
-                      type="button"
-                      onClick={() => setWaterLevel(level)}
-                      className={`min-h-[50px] px-4 py-3 border rounded-xl flex items-center justify-between text-left text-sm transition cursor-pointer ${colorClass}`}
-                    >
-                      <span>{getLevelLabel(level)}</span>
-                      {isSelected && <span className="font-bold">✓</span>}
-                    </button>
-                  );
-                })}
-              </div>
-              {errors.level && <p className="text-xs text-rose-600 mt-1.5">{errors.level}</p>}
-            </div>
-          </div>
-        )}
-
-        {/* PHOTO ATTACHMENT SECTION */}
-        <div className="bg-white border border-gray-200 rounded-xl p-5 shadow-sm space-y-4">
-          <div className="flex items-center justify-between">
-            <h3 className="text-sm font-bold text-gray-800 flex items-center gap-1.5">
-              <span>📷</span>
-              <span>{t('obs.photoSection')}</span>
-            </h3>
-            {photoBlob && (
-              <span className="text-xs font-mono font-medium text-sky-800">
-                {t('obs.photoAttached', { size: photoSizeText })}
-              </span>
-            )}
-          </div>
-
-          {/* Privacy Reminder */}
-          <div className="p-3 bg-amber-50 border border-amber-200 rounded-lg text-xs text-amber-900 flex items-start gap-2">
-            <span className="text-base leading-none">🛡️</span>
-            <span>{t('obs.noFaces')}</span>
-          </div>
-
-          {/* Hidden file inputs */}
-          <input
-            type="file"
-            ref={cameraInputRef}
-            accept="image/*"
-            capture="environment"
-            className="hidden"
-            onChange={handlePhotoSelected}
-          />
-          <input
-            type="file"
-            ref={galleryInputRef}
-            accept="image/*"
-            className="hidden"
-            onChange={handlePhotoSelected}
-          />
-
-          {/* Photo Buttons or Preview */}
-          {!photoBlob ? (
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                disabled={isProcessingPhoto}
-                onClick={() => cameraInputRef.current?.click()}
-                className="min-h-[48px] px-3 py-2 border border-gray-300 rounded-xl bg-gray-50 hover:bg-gray-100 active:scale-[0.98] transition cursor-pointer flex items-center justify-center gap-2 text-sm font-semibold text-gray-800"
-              >
-                <span>📸</span>
-                <span>{t('obs.photoCamera')}</span>
-              </button>
-
-              <button
-                type="button"
-                disabled={isProcessingPhoto}
-                onClick={() => galleryInputRef.current?.click()}
-                className="min-h-[48px] px-3 py-2 border border-gray-300 rounded-xl bg-gray-50 hover:bg-gray-100 active:scale-[0.98] transition cursor-pointer flex items-center justify-center gap-2 text-sm font-semibold text-gray-800"
-              >
-                <span>🖼️</span>
-                <span>{t('obs.photoGallery')}</span>
-              </button>
-            </div>
-          ) : (
-            <div className="space-y-3">
-              <div className="relative rounded-lg overflow-hidden border border-gray-200 bg-gray-100 aspect-video max-h-56 flex items-center justify-center">
-                <img
-                  src={photoPreview}
-                  alt="Observation evidence preview"
-                  className="w-full h-full object-contain"
-                />
-              </div>
-
-              <div className="flex justify-end">
-                <button
-                  type="button"
-                  onClick={handleRemovePhoto}
-                  className="min-h-[48px] px-3 py-2 text-xs font-semibold text-rose-700 hover:text-rose-900 cursor-pointer flex items-center gap-1"
-                >
-                  <span>🗑️</span>
-                  <span>{t('obs.removePhoto')}</span>
-                </button>
-              </div>
-            </div>
-          )}
-
-          {isProcessingPhoto && (
-            <div className="p-3 bg-sky-50 border border-sky-200 text-sky-900 rounded-lg text-xs flex items-center gap-2">
-              <span className="animate-spin">⏳</span>
-              <span>{t('obs.downscaling')}</span>
-            </div>
-          )}
-
-          {photoError && (
-            <p className="text-xs text-rose-600 bg-rose-50 p-2 rounded border border-rose-200">
-              {photoError}
-            </p>
-          )}
-
-          {/* Photo Tag Chips (ONLY for road observation per contract) */}
-          {obsType === 'road' && (
-            <div className="pt-2 border-t border-gray-100 space-y-2">
-              <span className="block text-xs font-bold text-gray-700">
-                {t('obs.tagsSection')}
-              </span>
-              <div className="flex flex-wrap gap-2">
-                {PHOTO_TAGS.map((tag) => {
-                  const isChecked = photoTags.includes(tag);
-                  const getTagLabel = (tg) => {
-                    if (tg === 'road_flooded') return t('obs.tagRoadFlooded');
-                    if (tg === 'road_blocked') return t('obs.tagRoadBlocked');
-                    if (tg === 'camp_damaged') return t('obs.tagCampDamaged');
-                    return t('obs.tagSuppliesLow');
-                  };
-
-                  return (
-                    <button
-                      key={tag}
-                      type="button"
-                      onClick={() => handleToggleTag(tag)}
-                      className={`min-h-[40px] px-3 py-1.5 rounded-full text-xs font-medium border transition cursor-pointer flex items-center gap-1.5 ${
-                        isChecked
-                          ? 'border-sky-600 bg-sky-600 text-white shadow-sm'
-                          : 'border-gray-300 bg-gray-50 text-gray-700 hover:bg-gray-100'
+                      onClick={() => setRoadStatus(cond.key)}
+                      className={`p-3.5 rounded-2xl text-left border-2 transition cursor-pointer flex flex-col justify-between min-h-[96px] ${
+                        isSelected
+                          ? 'border-primary-container bg-surface-container/50 shadow-xs'
+                          : 'border-surface-container-high bg-white hover:border-surface-container-highest'
                       }`}
                     >
-                      {isChecked && <span>✓</span>}
-                      <span>{getTagLabel(tag)}</span>
+                      <div className="w-8 h-8 rounded-full flex items-center justify-center bg-surface-container">
+                        {cond.icon}
+                      </div>
+                      <div className="mt-2">
+                        <span className="block font-bold text-on-surface text-sm">
+                          {cond.title}
+                        </span>
+                        <span className="block text-[11px] text-on-surface-variant">
+                          {cond.desc}
+                        </span>
+                      </div>
                     </button>
                   );
                 })}
               </div>
+              {errors.status && (
+                <span className="text-xs text-error font-medium">{errors.status}</span>
+              )}
             </div>
-          )}
-        </div>
 
-        {errors.submit && (
-          <div role="alert" className="p-3 bg-rose-50 border border-rose-200 text-rose-800 text-xs rounded-lg">
-            {errors.submit}
-          </div>
+            {/* Add a photo */}
+            <div className="bg-white rounded-2xl p-4 border border-surface-container-high shadow-xs space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-on-surface-variant">
+                  Add a photo
+                </span>
+                <span className="text-[11px] text-on-surface-variant">
+                  {photoBlob ? '1 attached' : 'Optional'}
+                </span>
+              </div>
+
+              {/* Photo notice */}
+              <div className="p-3 bg-surface-container/60 rounded-xl text-xs text-on-surface-variant flex items-start gap-2">
+                <svg className="w-4 h-4 shrink-0 text-on-surface-variant mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <circle cx="12" cy="12" r="10" strokeWidth="2" />
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 16v-4m0-4h.01" />
+                </svg>
+                <span>Photos are saved on the phone and sent after the report.</span>
+              </div>
+
+              {/* Photo Box */}
+              {!photoPreview ? (
+                <div className="flex gap-2">
+                  <input
+                    ref={cameraInputRef}
+                    type="file"
+                    accept="image/*"
+                    capture="environment"
+                    onChange={handlePhotoSelected}
+                    className="hidden"
+                  />
+                  <input
+                    ref={galleryInputRef}
+                    type="file"
+                    accept="image/*"
+                    onChange={handlePhotoSelected}
+                    className="hidden"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => cameraInputRef.current?.click()}
+                    disabled={isProcessingPhoto}
+                    className="flex-1 min-h-[96px] rounded-2xl border-2 border-dashed border-surface-container-highest bg-surface-container/30 hover:bg-surface-container flex flex-col items-center justify-center gap-1.5 text-on-surface-variant transition cursor-pointer"
+                  >
+                    <svg className="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+                      <circle cx="12" cy="13" r="4" strokeWidth="2" />
+                    </svg>
+                    <span className="text-xs font-bold text-on-surface">Photo</span>
+                  </button>
+                </div>
+              ) : (
+                <div className="relative rounded-2xl overflow-hidden border border-surface-container-high bg-surface-container flex items-center justify-center max-h-56">
+                  <img src={photoPreview} alt="Observation preview" className="w-full h-auto max-h-56 object-cover" />
+                  <button
+                    type="button"
+                    onClick={handleRemovePhoto}
+                    aria-label="Remove photo"
+                    className="absolute top-2 right-2 w-8 h-8 rounded-full bg-black/60 text-white flex items-center justify-center font-bold text-sm hover:bg-black/80 cursor-pointer"
+                  >
+                    ✕
+                  </button>
+                  <span className="absolute bottom-2 left-2 px-2 py-0.5 rounded-md bg-black/60 text-white text-[10px] font-mono">
+                    {photoSizeText}
+                  </span>
+                </div>
+              )}
+
+              {photoError && (
+                <span className="text-xs text-error font-semibold block">{photoError}</span>
+              )}
+
+              {/* Tags */}
+              <div className="space-y-1.5 pt-1">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-on-surface-variant">Tags</span>
+                  <span className="text-[10px] text-on-surface-variant">Select all that apply</span>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {PHOTO_TAGS.map((tag) => {
+                    const isSelected = photoTags.includes(tag);
+                    const tagLabels = {
+                      road_flooded: 'Road flooded',
+                      road_blocked: 'Road blocked',
+                      camp_damaged: 'Camp damaged',
+                      supplies_low: 'Supplies low',
+                    };
+                    return (
+                      <button
+                        key={tag}
+                        type="button"
+                        onClick={() => handleToggleTag(tag)}
+                        className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition cursor-pointer flex items-center gap-1.5 ${
+                          isSelected
+                            ? 'bg-primary-container text-white shadow-xs'
+                            : 'bg-surface-container text-on-surface hover:bg-surface-container-high'
+                        }`}
+                      >
+                        {isSelected && <span>✓</span>}
+                        <span>{tagLabels[tag] || tag.replace('_', ' ')}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          </>
         )}
 
-        {/* Save Button */}
-        <div className="pt-2">
+        {/* ================= WATER LEVEL TAB ================= */}
+        {obsType === 'water' && (
+          <>
+            {/* Sector */}
+            <div className="bg-white rounded-2xl p-4 border border-surface-container-high shadow-xs space-y-2">
+              <label htmlFor="select-sector" className="text-xs font-bold text-on-surface-variant flex items-center gap-1">
+                <svg className="w-3.5 h-3.5 text-on-surface-variant" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+                </svg>
+                <span>Sector</span>
+              </label>
+              <select
+                id="select-sector"
+                value={sectorId}
+                onChange={(e) => setSectorId(e.target.value)}
+                className="w-full min-h-[46px] px-3.5 rounded-xl bg-surface-container/60 border border-surface-container-high text-on-surface font-semibold text-sm focus:outline-none focus:border-primary-container cursor-pointer"
+              >
+                {sectorsList.map((s) => (
+                  <option key={s.id || s.sector_id} value={s.id || s.sector_id}>
+                    {s.name || s.id || s.sector_id}
+                  </option>
+                ))}
+              </select>
+              {errors.sector && (
+                <span className="text-xs text-error font-medium">{errors.sector}</span>
+              )}
+            </div>
+
+            {/* Current water depth */}
+            <div className="bg-white rounded-2xl p-4 border border-surface-container-high shadow-xs space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-bold text-on-surface-variant">
+                  Current water depth
+                </span>
+                <span className="text-[10px] text-on-surface-variant font-medium">
+                  Tap to select
+                </span>
+              </div>
+
+              <div className="space-y-2.5">
+                {WATER_LEVELS.map((lvl) => {
+                  const isSelected = waterLevel === lvl;
+                  const item = depthDetails[lvl] || { label: lvl, desc: '' };
+                  return (
+                    <button
+                      key={lvl}
+                      type="button"
+                      onClick={() => setWaterLevel(lvl)}
+                      className={`w-full p-3.5 rounded-2xl border-2 transition cursor-pointer flex items-center justify-between text-left ${
+                        isSelected
+                          ? 'bg-primary-container text-white border-primary-container shadow-xs'
+                          : 'bg-white border-surface-container-high hover:border-surface-container-highest text-on-surface'
+                      }`}
+                    >
+                      <div className="flex items-center gap-3">
+                        <div
+                          className={`w-9 h-9 rounded-xl flex items-center justify-center font-bold text-xs ${
+                            isSelected
+                              ? 'bg-white/20 text-white'
+                              : 'bg-surface-container text-primary-container'
+                          }`}
+                        >
+                          💧
+                        </div>
+                        <div className="flex flex-col">
+                          <span className={`font-bold text-sm ${isSelected ? 'text-white' : 'text-on-surface'}`}>
+                            {item.label}
+                          </span>
+                          <span className={`text-xs ${isSelected ? 'text-white/80' : 'text-on-surface-variant'}`}>
+                            {item.desc}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div
+                        className={`w-5 h-5 rounded-full border-2 flex items-center justify-center ${
+                          isSelected
+                            ? 'border-white bg-amber-400 text-primary-container'
+                            : 'border-surface-container-highest bg-surface-container/40'
+                        }`}
+                      >
+                        {isSelected && (
+                          <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" d="M5 13l4 4L19 7" />
+                          </svg>
+                        )}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+              {errors.level && (
+                <span className="text-xs text-error font-medium">{errors.level}</span>
+              )}
+            </div>
+          </>
+        )}
+
+        {/* SAVE OBSERVATION BUTTON */}
+        <div className="space-y-2 pt-1">
           <button
             type="submit"
-            disabled={submitting || isProcessingPhoto}
-            className="w-full min-h-[54px] px-4 py-3 rounded-xl bg-gradient-to-r from-sky-700 to-sky-800 text-white font-bold text-base shadow-md hover:from-sky-800 hover:to-sky-900 active:scale-[0.99] transition disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer flex items-center justify-center gap-2"
+            disabled={submitting}
+            className="w-full min-h-[50px] px-6 py-3.5 rounded-xl bg-primary-container text-white font-bold text-base shadow hover:opacity-95 active:scale-[0.99] disabled:opacity-50 transition flex items-center justify-center gap-2 cursor-pointer"
           >
-            {submitting ? (
-              <>
-                <span className="animate-spin">⏳</span>
-                <span>{t('obs.savingBtn')}</span>
-              </>
-            ) : (
-              <span>{t('obs.saveBtn')}</span>
-            )}
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+            <span>{submitting ? 'Saving observation...' : 'Save observation'}</span>
           </button>
+          <p className="text-[11px] text-center text-on-surface-variant">
+            Saved on this phone. It will be sent when you have signal.
+          </p>
         </div>
       </form>
     </div>

@@ -1,5 +1,5 @@
 // src/screens/VerifyReport.jsx
-// Purpose: Verification report screen for volunteer reporting camp status outcomes
+// Purpose: Verification report screen matching mobile design target
 // Owner: Person B
 
 import React, { useState, useEffect, useRef } from 'react';
@@ -11,7 +11,7 @@ import { t } from '../i18n/index.js';
 import { newId } from '../lib/uuid.js';
 import { PHOTO_TAGS } from '../lib/observation.js';
 import { downscaleToJpeg } from '../lib/photo.js';
-import { plausibilityWarnings, UNIT_FOR_ITEM, ITEMS } from '../lib/campReport.js';
+import { plausibilityWarnings } from '../lib/campReport.js';
 import {
   validateVerification,
   buildVerificationEvent,
@@ -51,30 +51,32 @@ export default function VerifyReport({ session, task, onBack, onComplete }) {
   const cameraInputRef = useRef(null);
   const galleryInputRef = useRef(null);
 
-  // Load cached camp from stateCache for plausibility comparisons
   useEffect(() => {
     async function loadCamp() {
       try {
         const campsRow = await db.stateCache.get('camps');
         if (campsRow?.data && Array.isArray(campsRow.data)) {
           const match = campsRow.data.find((c) => c.camp_id === task.camp_id);
-          if (match) setCachedCamp(match);
+          if (match) {
+            setCachedCamp(match);
+            if (headcount === null && match.headcount) {
+              setHeadcount(match.headcount);
+            }
+          }
         }
       } catch {
-        // Ignore read errors
+        // ignore
       }
     }
     loadCamp();
   }, [task.camp_id]);
 
-  // Clean up object URL on unmount
   useEffect(() => {
     return () => {
       if (photoPreview) URL.revokeObjectURL(photoPreview);
     };
   }, [photoPreview]);
 
-  // Photo handlers
   const handlePhotoSelected = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -116,7 +118,6 @@ export default function VerifyReport({ session, task, onBack, onComplete }) {
     );
   };
 
-  // Build form object for validation and event creation
   const buildCurrentForm = () => {
     return {
       outcome,
@@ -175,7 +176,6 @@ export default function VerifyReport({ session, task, onBack, onComplete }) {
       return;
     }
 
-    // For outcome 'differs', check plausibility warnings against cached camp record
     if (outcome === 'differs') {
       const syntheticForm = {
         headcount,
@@ -195,414 +195,363 @@ export default function VerifyReport({ session, task, onBack, onComplete }) {
     executeSave();
   };
 
+  const reportedHeadcount = cachedCamp?.headcount ?? 300;
+  const reportedWaterDays = cachedCamp?.stock?.water?.days_left ?? 1.0;
+
   return (
-    <div className="w-full max-w-md mx-auto p-4 flex flex-col gap-5 pb-20">
-      {/* Top Bar */}
-      <div className="flex items-center justify-between">
-        <button
-          type="button"
-          onClick={onBack}
-          className="min-h-[48px] px-3 py-2 text-sm text-sky-800 font-semibold flex items-center gap-1 cursor-pointer"
-        >
-          <span>←</span>
-          <span>{t('tasks.title')}</span>
-        </button>
-        <span className="text-xs font-mono text-gray-500">{task.task_id}</span>
-      </div>
-
-      <div>
-        <h2 className="text-2xl font-bold text-gray-900">{t('verify.title')}</h2>
-        <p className="text-sm font-semibold text-sky-900 mt-0.5">
-          {task.camp_name || task.camp_id}
-        </p>
-        {task.reason && (
-          <p className="text-xs text-gray-600 bg-gray-50 p-2 rounded border border-gray-200 mt-2">
-            <span className="font-semibold block text-gray-700">{t('verify.reasonHeading')}:</span>
-            {task.reason}
+    <div className="w-full max-w-md mx-auto p-4 flex flex-col gap-5 py-4">
+      {/* 1. CAMP SUMMARY CARD */}
+      <div className="bg-white rounded-2xl p-4 border border-surface-container-high shadow-xs flex items-start gap-3">
+        <div className="w-10 h-10 rounded-xl bg-surface-container flex items-center justify-center text-primary-container shrink-0 mt-0.5">
+          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+        </div>
+        <div className="flex flex-col min-w-0">
+          <h3 className="font-bold text-base text-on-surface">
+            {task.camp_name || task.camp_id}
+          </h3>
+          <p className="text-xs text-on-surface-variant mt-0.5">
+            Reported {reportedHeadcount} people and {reportedWaterDays} day of water
           </p>
-        )}
+          <span className="text-[11px] font-semibold text-primary-container mt-1">
+            {task.reason || 'Verification assignment'}
+          </span>
+        </div>
       </div>
 
-      <form onSubmit={handleSubmit} className="space-y-6">
-        {/* OUTCOME SELECTION */}
-        <div className="bg-white border border-gray-200 rounded-xl p-4 shadow-sm space-y-3">
-          <label className="block text-sm font-bold text-gray-800">
-            {t('verify.selectOutcome')}
-          </label>
+      <form onSubmit={handleSubmit} className="space-y-5">
+        {/* 2. WHAT DID YOU FIND? */}
+        <div className="space-y-2">
+          <span className="text-base font-extrabold text-on-surface block">
+            What did you find?
+          </span>
 
-          <div className="space-y-2">
-            {/* 1. Confirmed */}
+          <div className="space-y-2.5">
+            {/* Confirmed */}
             <button
               type="button"
               onClick={() => {
                 setOutcome('confirmed');
                 setFormErrors({});
               }}
-              className={`w-full min-h-[56px] p-3 text-left rounded-xl border transition cursor-pointer flex items-start gap-3 ${
+              className={`w-full p-4 rounded-2xl border-2 transition cursor-pointer flex items-center justify-between text-left ${
                 outcome === 'confirmed'
-                  ? 'border-emerald-600 bg-emerald-50 ring-2 ring-emerald-400 text-emerald-950 font-semibold'
-                  : 'border-gray-200 bg-gray-50 text-gray-800'
+                  ? 'border-emerald-600 bg-emerald-50/70 shadow-xs'
+                  : 'border-surface-container-high bg-white hover:border-surface-container-highest'
               }`}
             >
-              <span className="text-xl">✅</span>
-              <div>
-                <div className="text-sm font-bold">{t('verify.confirmed')}</div>
-                <div className="text-xs text-gray-600 mt-0.5">{t('verify.confirmedDesc')}</div>
+              <div className="flex items-center gap-3">
+                <div className="w-9 h-9 rounded-full bg-emerald-100 flex items-center justify-center text-emerald-800 shrink-0">
+                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M5 13l4 4L19 7" />
+                  </svg>
+                </div>
+                <div>
+                  <span className="block font-bold text-on-surface text-sm">Confirmed</span>
+                  <span className="block text-xs text-on-surface-variant">Report matches actual site</span>
+                </div>
+              </div>
+              <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center ${outcome === 'confirmed' ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-surface-container-highest'}`}>
+                {outcome === 'confirmed' && <span>✓</span>}
               </div>
             </button>
 
-            {/* 2. Differs */}
+            {/* Differs */}
             <button
               type="button"
               onClick={() => {
                 setOutcome('differs');
                 setFormErrors({});
               }}
-              className={`w-full min-h-[56px] p-3 text-left rounded-xl border transition cursor-pointer flex items-start gap-3 ${
+              className={`w-full p-4 rounded-2xl border-2 transition cursor-pointer flex items-center justify-between text-left ${
                 outcome === 'differs'
-                  ? 'border-amber-600 bg-amber-50 ring-2 ring-amber-400 text-amber-950 font-semibold'
-                  : 'border-gray-200 bg-gray-50 text-gray-800'
+                  ? 'border-amber-600 bg-amber-50/70 shadow-xs'
+                  : 'border-surface-container-high bg-white hover:border-surface-container-highest'
               }`}
             >
-              <span className="text-xl">⚠️</span>
-              <div>
-                <div className="text-sm font-bold">{t('verify.differs')}</div>
-                <div className="text-xs text-gray-600 mt-0.5">{t('verify.differsDesc')}</div>
+              <div className="flex items-center gap-3">
+                <div className="w-9 h-9 rounded-full bg-amber-100 flex items-center justify-center text-amber-800 shrink-0">
+                  <span className="font-bold text-base">≠</span>
+                </div>
+                <div>
+                  <span className="block font-bold text-on-surface text-sm">Differs</span>
+                  <span className="block text-xs text-on-surface-variant">Headcount or water needs adjust</span>
+                </div>
+              </div>
+              <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center ${outcome === 'differs' ? 'border-amber-600 bg-amber-600 text-white' : 'border-surface-container-highest'}`}>
+                {outcome === 'differs' && <span>✓</span>}
               </div>
             </button>
 
-            {/* 3. Unreachable */}
+            {/* Could not reach */}
             <button
               type="button"
               onClick={() => {
                 setOutcome('unreachable');
                 setFormErrors({});
               }}
-              className={`w-full min-h-[56px] p-3 text-left rounded-xl border transition cursor-pointer flex items-start gap-3 ${
+              className={`w-full p-4 rounded-2xl border-2 transition cursor-pointer flex items-center justify-between text-left ${
                 outcome === 'unreachable'
-                  ? 'border-rose-600 bg-rose-50 ring-2 ring-rose-400 text-rose-950 font-semibold'
-                  : 'border-gray-200 bg-gray-50 text-gray-800'
+                  ? 'border-rose-600 bg-rose-50/70 shadow-xs'
+                  : 'border-surface-container-high bg-white hover:border-surface-container-highest'
               }`}
             >
-              <span className="text-xl">⛔</span>
-              <div>
-                <div className="text-sm font-bold">{t('verify.unreachable')}</div>
-                <div className="text-xs text-gray-600 mt-0.5">{t('verify.unreachableDesc')}</div>
+              <div className="flex items-center gap-3">
+                <div className="w-9 h-9 rounded-full bg-rose-100 flex items-center justify-center text-rose-800 shrink-0">
+                  <span className="font-bold text-sm">✕</span>
+                </div>
+                <div>
+                  <span className="block font-bold text-on-surface text-sm">Could not reach</span>
+                  <span className="block text-xs text-on-surface-variant">Route blocked or submerged</span>
+                </div>
+              </div>
+              <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center ${outcome === 'unreachable' ? 'border-rose-600 bg-rose-600 text-white' : 'border-surface-container-highest'}`}>
+                {outcome === 'unreachable' && <span>✓</span>}
               </div>
             </button>
           </div>
-          {formErrors.outcome && <p className="text-xs text-rose-600">{formErrors.outcome}</p>}
         </div>
 
-        {/* OBSERVED VALUES (Only for outcome 'differs') */}
+        {/* 3. DIFFERS SECTION */}
         {outcome === 'differs' && (
-          <div className="bg-white border border-gray-200 rounded-xl p-4 shadow-sm space-y-5">
-            <div>
-              <h3 className="text-sm font-bold text-gray-800">{t('verify.observedSection')}</h3>
-              <p className="text-xs text-gray-500 mt-0.5">{t('verify.observedBlankHint')}</p>
-            </div>
-
-            {/* Privacy notice */}
-            <div className="p-3 bg-amber-50 border border-amber-200 text-xs text-amber-900 rounded-lg">
-              🛡️ {t('report.countsOnly')}
-            </div>
-
-            {formErrors.observed && (
-              <p className="text-xs text-rose-600 font-bold bg-rose-50 p-2 rounded border border-rose-200">
-                {formErrors.observed}
-              </p>
-            )}
-
-            {/* Headcount */}
-            <div className="space-y-1">
-              <label className="block text-xs font-bold text-gray-700">
-                {t('report.headcountLabel')}
-              </label>
+          <div className="space-y-4">
+            {/* Total Headcount */}
+            <div className="bg-white rounded-2xl p-4 border border-surface-container-high shadow-xs space-y-3">
               <Stepper
+                id="diff-headcount"
+                label="Total Headcount"
+                reportedValue={reportedHeadcount}
                 value={headcount}
                 onChange={setHeadcount}
-                min={0}
-                max={10000}
                 unit="people"
-                placeholder={t('verify.notObserved')}
               />
             </div>
 
-            {/* Vulnerable Counts */}
-            <div className="space-y-3 pt-2 border-t border-gray-100">
-              <span className="block text-xs font-bold text-gray-700">
-                {t('report.vulnerableSection')}
+            {/* Vulnerable Groups */}
+            <div className="bg-white rounded-2xl p-4 border border-surface-container-high shadow-xs space-y-3">
+              <span className="text-xs font-bold text-on-surface-variant uppercase tracking-wider block">
+                Vulnerable Groups
               </span>
-              <div className="space-y-2">
-                <Stepper
-                  value={vulnerable.elderly}
-                  onChange={(v) => setVulnerable((prev) => ({ ...prev, elderly: v }))}
-                  min={0}
-                  unit={t('report.elderlyLabel')}
-                  placeholder={t('verify.notObserved')}
-                />
-                <Stepper
-                  value={vulnerable.children}
-                  onChange={(v) => setVulnerable((prev) => ({ ...prev, children: v }))}
-                  min={0}
-                  unit={t('report.childrenLabel')}
-                  placeholder={t('verify.notObserved')}
-                />
-                <Stepper
-                  value={vulnerable.medical}
-                  onChange={(v) => setVulnerable((prev) => ({ ...prev, medical: v }))}
-                  min={0}
-                  unit={t('report.medicalLabel')}
-                  placeholder={t('verify.notObserved')}
-                />
-              </div>
+              <Stepper
+                id="diff-elderly"
+                label="Elderly"
+                reportedValue={cachedCamp?.vulnerable?.elderly ?? 25}
+                value={vulnerable.elderly}
+                onChange={(val) => setVulnerable((prev) => ({ ...prev, elderly: val }))}
+              />
+              <Stepper
+                id="diff-children"
+                label="Children"
+                reportedValue={cachedCamp?.vulnerable?.children ?? 70}
+                value={vulnerable.children}
+                onChange={(val) => setVulnerable((prev) => ({ ...prev, children: val }))}
+              />
+              <Stepper
+                id="diff-medical"
+                label="Medical"
+                reportedValue={cachedCamp?.vulnerable?.medical ?? 2}
+                value={vulnerable.medical}
+                onChange={(val) => setVulnerable((prev) => ({ ...prev, medical: val }))}
+              />
             </div>
 
-            {/* Stock per item */}
-            <div className="space-y-3 pt-2 border-t border-gray-100">
-              <span className="block text-xs font-bold text-gray-700">
-                {t('report.stockSection')}
+            {/* Essential Supplies */}
+            <div className="bg-white rounded-2xl p-4 border border-surface-container-high shadow-xs space-y-3">
+              <span className="text-xs font-bold text-on-surface-variant uppercase tracking-wider block">
+                Essential Supplies
               </span>
-              <div className="space-y-2">
-                {ITEMS.map((item) => {
-                  const getUnitLabel = (i) => {
-                    if (i === 'water' || i === 'food') return 'person-days';
-                    if (i === 'medicine') return 'kits';
-                    return 'pieces';
+              <Stepper
+                id="diff-water"
+                label="Water (person-days)"
+                reportedValue={cachedCamp?.stock?.water?.quantity ?? 300}
+                value={stock.water}
+                onChange={(val) => setStock((prev) => ({ ...prev, water: val }))}
+              />
+              <Stepper
+                id="diff-food"
+                label="Food (person-days)"
+                reportedValue={cachedCamp?.stock?.food?.quantity ?? 300}
+                value={stock.food}
+                onChange={(val) => setStock((prev) => ({ ...prev, food: val }))}
+              />
+              <Stepper
+                id="diff-medicine"
+                label="Medicine (kits)"
+                reportedValue={cachedCamp?.stock?.medicine?.quantity ?? 12}
+                value={stock.medicine}
+                onChange={(val) => setStock((prev) => ({ ...prev, medicine: val }))}
+              />
+              <Stepper
+                id="diff-blankets"
+                label="Blankets (pieces)"
+                reportedValue={cachedCamp?.stock?.blankets?.quantity ?? 120}
+                value={stock.blankets}
+                onChange={(val) => setStock((prev) => ({ ...prev, blankets: val }))}
+              />
+            </div>
+
+            {/* Field Evidence */}
+            <div className="bg-white rounded-2xl p-4 border border-surface-container-high shadow-xs space-y-3">
+              <span className="text-xs font-bold text-on-surface-variant uppercase tracking-wider block">
+                Field Evidence
+              </span>
+
+              {!photoPreview ? (
+                <div className="flex gap-2">
+                  <input
+                    ref={cameraInputRef}
+                    type="file"
+                    accept="image/*"
+                    capture="environment"
+                    onChange={handlePhotoSelected}
+                    className="hidden"
+                  />
+                  <input
+                    ref={galleryInputRef}
+                    type="file"
+                    accept="image/*"
+                    onChange={handlePhotoSelected}
+                    className="hidden"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => cameraInputRef.current?.click()}
+                    disabled={isProcessingPhoto}
+                    className="w-full min-h-[96px] rounded-2xl border-2 border-dashed border-surface-container-highest bg-surface-container/30 hover:bg-surface-container flex flex-col items-center justify-center gap-1.5 text-on-surface-variant transition cursor-pointer"
+                  >
+                    <svg className="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+                      <circle cx="12" cy="13" r="4" strokeWidth="2" />
+                    </svg>
+                    <span className="text-xs font-bold text-on-surface">Photo</span>
+                  </button>
+                </div>
+              ) : (
+                <div className="relative rounded-2xl overflow-hidden border border-surface-container-high bg-surface-container flex items-center justify-center max-h-56">
+                  <img src={photoPreview} alt="Verification preview" className="w-full h-auto max-h-56 object-cover" />
+                  <button
+                    type="button"
+                    onClick={handleRemovePhoto}
+                    className="absolute top-2 right-2 w-8 h-8 rounded-full bg-black/60 text-white flex items-center justify-center font-bold text-sm hover:bg-black/80 cursor-pointer"
+                  >
+                    ✕
+                  </button>
+                  <span className="absolute bottom-2 left-2 px-2 py-0.5 rounded-md bg-black/60 text-white text-[10px] font-mono">
+                    {photoSizeText}
+                  </span>
+                </div>
+              )}
+
+              {/* Tag chips */}
+              <div className="flex flex-wrap gap-2 pt-1">
+                {PHOTO_TAGS.map((tag) => {
+                  const isSelected = photoTags.includes(tag);
+                  const tagLabels = {
+                    road_flooded: 'Road flooded',
+                    road_blocked: 'Road blocked',
+                    camp_damaged: 'Camp damaged',
+                    supplies_low: 'Supplies low',
                   };
                   return (
-                    <div key={item} className="space-y-1">
-                      <span className="text-xs font-medium text-gray-600 capitalize">
-                        {item} ({getUnitLabel(item)})
-                      </span>
-                      <Stepper
-                        value={stock[item]}
-                        onChange={(v) => setStock((prev) => ({ ...prev, [item]: v }))}
-                        min={0}
-                        unit={getUnitLabel(item)}
-                        placeholder={t('verify.notObserved')}
-                      />
-                    </div>
+                    <button
+                      key={tag}
+                      type="button"
+                      onClick={() => handleToggleTag(tag)}
+                      className={`px-3 py-1.5 rounded-full text-xs font-bold transition cursor-pointer flex items-center gap-1.5 ${
+                        isSelected
+                          ? 'bg-amber-500 text-white shadow-xs'
+                          : 'bg-surface-container text-on-surface hover:bg-surface-container-high'
+                      }`}
+                    >
+                      {isSelected && <span>✓</span>}
+                      <span>{tagLabels[tag] || tag.replace('_', ' ')}</span>
+                    </button>
                   );
                 })}
               </div>
             </div>
+
+            {/* Note */}
+            <div className="bg-white rounded-2xl p-4 border border-surface-container-high shadow-xs space-y-1.5">
+              <div className="flex items-center justify-between text-xs text-on-surface-variant">
+                <label htmlFor="verify-note" className="font-bold">Note (optional)</label>
+                <span>{note.length} / 280</span>
+              </div>
+              <textarea
+                id="verify-note"
+                maxLength={280}
+                rows={3}
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                placeholder="Add details..."
+                className="w-full p-3 text-xs border border-surface-container-high rounded-xl bg-surface-container/30 focus:outline-none focus:border-primary-container"
+              />
+              {formErrors.note && (
+                <span className="text-xs text-error font-medium block">{formErrors.note}</span>
+              )}
+            </div>
           </div>
         )}
 
-        {/* PHOTO EVIDENCE */}
-        <div className="bg-white border border-gray-200 rounded-xl p-4 shadow-sm space-y-4">
-          <div className="flex items-center justify-between">
-            <h3 className="text-sm font-bold text-gray-800 flex items-center gap-1.5">
-              <span>📷</span>
-              <span>{t('verify.photoSection')}</span>
-            </h3>
-            {photoBlob && (
-              <span className="text-xs font-mono font-medium text-sky-800">
-                {photoSizeText}
-              </span>
-            )}
-          </div>
-
-          <div className="p-2.5 bg-amber-50 border border-amber-200 rounded-lg text-xs text-amber-900">
-            🛡️ {t('obs.noFaces')}
-          </div>
-
-          <input
-            type="file"
-            ref={cameraInputRef}
-            accept="image/*"
-            capture="environment"
-            className="hidden"
-            onChange={handlePhotoSelected}
-          />
-          <input
-            type="file"
-            ref={galleryInputRef}
-            accept="image/*"
-            className="hidden"
-            onChange={handlePhotoSelected}
-          />
-
-          {!photoBlob ? (
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                disabled={isProcessingPhoto}
-                onClick={() => cameraInputRef.current?.click()}
-                className="min-h-[48px] px-3 py-2 border border-gray-300 rounded-xl bg-gray-50 hover:bg-gray-100 active:scale-[0.98] transition cursor-pointer flex items-center justify-center gap-2 text-xs font-semibold text-gray-800"
-              >
-                <span>📸</span>
-                <span>{t('obs.photoCamera')}</span>
-              </button>
-
-              <button
-                type="button"
-                disabled={isProcessingPhoto}
-                onClick={() => galleryInputRef.current?.click()}
-                className="min-h-[48px] px-3 py-2 border border-gray-300 rounded-xl bg-gray-50 hover:bg-gray-100 active:scale-[0.98] transition cursor-pointer flex items-center justify-center gap-2 text-xs font-semibold text-gray-800"
-              >
-                <span>🖼️</span>
-                <span>{t('obs.photoGallery')}</span>
-              </button>
-            </div>
-          ) : (
-            <div className="space-y-2">
-              <div className="rounded-lg overflow-hidden border border-gray-200 bg-gray-100 aspect-video max-h-48 flex items-center justify-center">
-                <img
-                  src={photoPreview}
-                  alt="Verification evidence"
-                  className="w-full h-full object-contain"
-                />
-              </div>
-              <div className="flex justify-end">
-                <button
-                  type="button"
-                  onClick={handleRemovePhoto}
-                  className="min-h-[44px] px-3 py-1.5 text-xs font-semibold text-rose-700 hover:text-rose-900 cursor-pointer flex items-center gap-1"
-                >
-                  <span>🗑️</span>
-                  <span>{t('obs.removePhoto')}</span>
-                </button>
-              </div>
-            </div>
-          )}
-
-          {isProcessingPhoto && (
-            <div className="p-2.5 bg-sky-50 border border-sky-200 text-sky-900 rounded-lg text-xs flex items-center gap-2">
-              <span className="animate-spin">⏳</span>
-              <span>{t('obs.downscaling')}</span>
-            </div>
-          )}
-
-          {photoError && (
-            <p className="text-xs text-rose-600 bg-rose-50 p-2 rounded border border-rose-200">
-              {photoError}
-            </p>
-          )}
-
-          {/* Photo tag chips (allowed for all verification outcomes) */}
-          <div className="pt-2 border-t border-gray-100 space-y-1.5">
-            <span className="block text-xs font-bold text-gray-700">
-              {t('obs.tagsSection')}
-            </span>
-            <div className="flex flex-wrap gap-2">
-              {PHOTO_TAGS.map((tag) => {
-                const isChecked = photoTags.includes(tag);
-                const getTagLabel = (tg) => {
-                  if (tg === 'road_flooded') return t('obs.tagRoadFlooded');
-                  if (tg === 'road_blocked') return t('obs.tagRoadBlocked');
-                  if (tg === 'camp_damaged') return t('obs.tagCampDamaged');
-                  return t('obs.tagSuppliesLow');
-                };
-
-                return (
-                  <button
-                    key={tag}
-                    type="button"
-                    onClick={() => handleToggleTag(tag)}
-                    className={`min-h-[38px] px-3 py-1.5 rounded-full text-xs font-medium border transition cursor-pointer flex items-center gap-1.5 ${
-                      isChecked
-                        ? 'border-sky-600 bg-sky-600 text-white shadow-sm'
-                        : 'border-gray-300 bg-gray-50 text-gray-700 hover:bg-gray-100'
-                    }`}
-                  >
-                    {isChecked && <span>✓</span>}
-                    <span>{getTagLabel(tag)}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-
-        {/* OPTIONAL FIELD NOTE */}
-        <div className="bg-white border border-gray-200 rounded-xl p-4 shadow-sm space-y-2">
-          <label htmlFor="verify-note" className="block text-xs font-bold text-gray-700">
-            {t('verify.noteLabel')}
-          </label>
-          <textarea
-            id="verify-note"
-            rows={3}
-            maxLength={280}
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-            placeholder={t('verify.notePlaceholder')}
-            className="w-full p-2.5 border border-gray-300 rounded-lg text-xs focus:ring-2 focus:ring-sky-500 font-sans"
-          />
-          <div className="text-right text-[11px] text-gray-400">
-            {note.length}/280
-          </div>
-          {formErrors.note && <p className="text-xs text-rose-600">{formErrors.note}</p>}
-        </div>
-
-        {formErrors.submit && (
-          <div role="alert" className="p-3 bg-rose-50 border border-rose-200 text-rose-800 text-xs rounded-lg">
-            {formErrors.submit}
-          </div>
-        )}
-
-        {/* SUBMIT BUTTON */}
-        <div className="pt-2">
+        {/* 4. SUBMIT BUTTON */}
+        <div className="space-y-2 pt-1">
           <button
             type="submit"
-            disabled={submitting || isProcessingPhoto}
-            className="w-full min-h-[54px] px-4 py-3 rounded-xl bg-gradient-to-r from-sky-700 to-sky-800 text-white font-bold text-base shadow-md hover:from-sky-800 hover:to-sky-900 active:scale-[0.99] transition disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer flex items-center justify-center gap-2"
+            disabled={submitting}
+            className="w-full min-h-[50px] px-6 py-3.5 rounded-xl bg-primary-container text-white font-bold text-base shadow hover:opacity-95 active:scale-[0.99] disabled:opacity-50 transition flex items-center justify-center gap-2 cursor-pointer"
           >
-            {submitting ? (
-              <>
-                <span className="animate-spin">⏳</span>
-                <span>{t('verify.savingBtn')}</span>
-              </>
-            ) : (
-              <span>{t('verify.saveBtn')}</span>
-            )}
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+            <span>{submitting ? 'Submitting...' : 'Submit verification'}</span>
           </button>
+          <p className="text-[11px] text-center text-on-surface-variant">
+            Saved on this phone. It will be sent when you have signal.
+          </p>
         </div>
       </form>
 
-      {/* PLAUSIBILITY CONFIRMATION MODAL / SHEET */}
+      {/* Confirmation dialog for warnings */}
       {showConfirmSheet && (
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 bg-black/60 z-50 flex items-end sm:items-center justify-center p-4 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 p-4"
         >
-          <div className="bg-white rounded-2xl p-5 max-w-sm w-full space-y-4 shadow-xl border border-gray-200">
+          <div className="w-full max-w-md bg-white rounded-2xl p-5 shadow-2xl space-y-4">
             <div>
-              <h3 className="text-base font-bold text-gray-900 flex items-center gap-2">
-                <span>⚠️</span>
-                <span>{t('verify.confirmSheetTitle')}</span>
+              <h3 className="text-base font-bold text-on-surface flex items-center gap-2">
+                <span className="text-amber-600">⚠️</span>
+                <span>{t('report.saveConfirmTitle')}</span>
               </h3>
-              <p className="text-xs text-gray-600 mt-1">{t('verify.confirmSheetDesc')}</p>
+              <p className="text-xs text-on-surface-variant mt-1">{t('report.saveConfirmDesc')}</p>
             </div>
 
-            <div className="max-h-48 overflow-y-auto space-y-2 p-3 bg-amber-50 rounded-xl border border-amber-200 text-xs text-amber-950">
+            <div className="space-y-2 bg-[#fff4e5] p-3 rounded-xl border border-amber-200">
               {activeWarnings.map((w, idx) => (
-                <div key={idx} className="flex items-start gap-1.5">
-                  <span className="text-amber-700">•</span>
-                  <span>{w.text || w.code}</span>
+                <div key={idx} className="text-xs text-amber-950 flex items-start gap-2">
+                  <span className="font-bold">•</span>
+                  <span>{t(`warn.${w.code}`, w.vars)}</span>
                 </div>
               ))}
             </div>
 
-            <div className="grid grid-cols-2 gap-2 pt-2">
+            <div className="flex flex-col gap-2 pt-2">
               <button
                 type="button"
-                onClick={() => setShowConfirmSheet(false)}
-                className="min-h-[48px] px-3 py-2 border border-gray-300 rounded-xl font-semibold text-xs text-gray-700 hover:bg-gray-100 cursor-pointer"
+                onClick={executeSave}
+                disabled={submitting}
+                className="w-full min-h-[46px] px-4 py-2 bg-primary-container text-white font-bold text-sm rounded-xl shadow hover:opacity-95 cursor-pointer"
               >
-                {t('verify.goBack')}
+                {t('report.saveAnyway')}
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  setShowConfirmSheet(false);
-                  executeSave();
-                }}
-                className="min-h-[48px] px-3 py-2 bg-amber-600 hover:bg-amber-700 text-white font-bold text-xs rounded-xl shadow cursor-pointer"
+                onClick={() => setShowConfirmSheet(false)}
+                className="w-full min-h-[46px] px-4 py-2 bg-surface-container text-on-surface font-semibold text-sm rounded-xl hover:bg-surface-container-high cursor-pointer"
               >
-                {t('verify.saveAnyway')}
+                {t('report.goBack')}
               </button>
             </div>
           </div>
