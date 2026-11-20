@@ -1,0 +1,29 @@
+{
+  "camps": [
+    "camp-a",
+    "camp-b",
+    "camp-c",
+    "camp-d",
+    "camp-e"
+  ],
+  "depots": [
+    "depot-1",
+    "depot-2"
+  ],
+  "roads": [
+    "road-r1",
+    "road-r2",
+    "road-r3",
+    "road-r4",
+    "road-r5",
+    "road-r6",
+    "road-r7",
+    "road-r8",
+    "road-r9"
+  ],
+  "sectors": [
+    "sector-1",
+    "sector-2",
+    "sector-3"
+  ]
+}

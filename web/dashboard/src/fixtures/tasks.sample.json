@@ -1,0 +1,18 @@
+[
+  {
+    "task_id": "task-0001",
+    "kind": "verify_camp",
+    "camp_id": "camp-b",
+    "camp_name": "Camp B",
+    "camp_location": {
+      "lat": 12.968,
+      "lng": 74.905
+    },
+    "status": "assigned",
+    "assigned_to": "vol-01",
+    "reason": "No report for 4 minutes (expected every 2)",
+    "created_at": "2026-11-20T10:03:45Z",
+    "accept_by": "2026-11-20T10:06:45Z",
+    "complete_by": "2026-11-20T10:13:45Z"
+  }
+]

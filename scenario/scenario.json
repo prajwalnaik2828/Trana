@@ -1,0 +1,7 @@
+{
+  "simulated": true,
+  "name": "Simulated flood scenario (placeholder area)",
+  "seed": "trana-demo",
+  "duration_min": 8.0,
+  "notes": "All data is simulated."
+}

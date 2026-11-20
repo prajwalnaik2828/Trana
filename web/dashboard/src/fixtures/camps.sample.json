@@ -1,0 +1,306 @@
+{
+  "as_of": "2026-11-20T10:04:30Z",
+  "state_version": "sv-0042",
+  "camps": [
+    {
+      "camp_id": "camp-a",
+      "name": "Camp A",
+      "location": {
+        "lat": 12.915,
+        "lng": 74.856
+      },
+      "access_difficulty": 0.1,
+      "headcount": 1000,
+      "capacity": 1200,
+      "vulnerable_counts": {
+        "elderly": 80,
+        "children": 220,
+        "medical": 5
+      },
+      "stock": {
+        "water": {
+          "quantity": 2500,
+          "unit": "person_days",
+          "days_left": 2.5,
+          "as_of": "2026-11-20T10:00:15Z"
+        },
+        "food": {
+          "quantity": 3000,
+          "unit": "person_days",
+          "days_left": 3.0,
+          "as_of": "2026-11-20T10:00:15Z"
+        },
+        "medicine": {
+          "quantity": 10,
+          "unit": "kits",
+          "days_left": null,
+          "as_of": "2026-11-20T10:00:15Z"
+        },
+        "blankets": {
+          "quantity": 800,
+          "unit": "pieces",
+          "days_left": null,
+          "as_of": "2026-11-20T10:00:15Z"
+        }
+      },
+      "requests": [],
+      "status": "confirmed",
+      "confidence": 0.92,
+      "last_report_at": "2026-11-20T10:04:10Z",
+      "silent": false,
+      "flags": [],
+      "open_task_id": null,
+      "priority": {
+        "tier": "low",
+        "score": 18,
+        "reasons": [
+          "2.5 days of water left",
+          "Easy access"
+        ]
+      }
+    },
+    {
+      "camp_id": "camp-b",
+      "name": "Camp B",
+      "location": {
+        "lat": 12.968,
+        "lng": 74.905
+      },
+      "access_difficulty": 0.8,
+      "headcount": 300,
+      "capacity": 400,
+      "vulnerable_counts": {
+        "elderly": 0,
+        "children": 0,
+        "medical": 0
+      },
+      "stock": {
+        "water": {
+          "quantity": 300,
+          "unit": "person_days",
+          "days_left": 1.0,
+          "as_of": "2026-11-20T10:00:15Z"
+        },
+        "food": {
+          "quantity": 450,
+          "unit": "person_days",
+          "days_left": 1.5,
+          "as_of": "2026-11-20T10:00:15Z"
+        },
+        "medicine": {
+          "quantity": 4,
+          "unit": "kits",
+          "days_left": null,
+          "as_of": "2026-11-20T10:00:15Z"
+        },
+        "blankets": {
+          "quantity": 120,
+          "unit": "pieces",
+          "days_left": null,
+          "as_of": "2026-11-20T10:00:15Z"
+        }
+      },
+      "requests": [],
+      "status": "uncertain",
+      "confidence": 0.31,
+      "last_report_at": "2026-11-20T10:00:25Z",
+      "silent": true,
+      "flags": [
+        "silent",
+        "provisional"
+      ],
+      "open_task_id": "task-0001",
+      "priority": {
+        "tier": "high",
+        "score": 64,
+        "reasons": [
+          "No report for 4 minutes (expected every 2)",
+          "Remote: access difficulty 0.8",
+          "Last known water: 1.0 day",
+          "Provisional minimum until verified"
+        ]
+      }
+    },
+    {
+      "camp_id": "camp-c",
+      "name": "Camp C",
+      "location": {
+        "lat": 12.89,
+        "lng": 74.835
+      },
+      "access_difficulty": 0.4,
+      "headcount": 600,
+      "capacity": 700,
+      "vulnerable_counts": {
+        "elderly": 0,
+        "children": 0,
+        "medical": 0
+      },
+      "stock": {
+        "water": {
+          "quantity": 1200,
+          "unit": "person_days",
+          "days_left": 2.0,
+          "as_of": "2026-11-20T10:00:15Z"
+        },
+        "food": {
+          "quantity": 1500,
+          "unit": "person_days",
+          "days_left": 2.5,
+          "as_of": "2026-11-20T10:00:15Z"
+        },
+        "medicine": {
+          "quantity": 6,
+          "unit": "kits",
+          "days_left": null,
+          "as_of": "2026-11-20T10:00:15Z"
+        },
+        "blankets": {
+          "quantity": 300,
+          "unit": "pieces",
+          "days_left": null,
+          "as_of": "2026-11-20T10:00:15Z"
+        }
+      },
+      "requests": [],
+      "status": "confirmed",
+      "confidence": 0.81,
+      "last_report_at": "2026-11-20T10:04:00Z",
+      "silent": false,
+      "flags": [],
+      "open_task_id": null,
+      "priority": {
+        "tier": "medium",
+        "score": 41,
+        "reasons": [
+          "2.0 days of water left",
+          "Moderate access"
+        ]
+      }
+    },
+    {
+      "camp_id": "camp-d",
+      "name": "Camp D",
+      "location": {
+        "lat": 12.935,
+        "lng": 74.885
+      },
+      "access_difficulty": 0.4,
+      "headcount": 450,
+      "capacity": 500,
+      "vulnerable_counts": {
+        "elderly": 40,
+        "children": 90,
+        "medical": 9
+      },
+      "stock": {
+        "water": {
+          "quantity": 675,
+          "unit": "person_days",
+          "days_left": 1.5,
+          "as_of": "2026-11-20T10:00:15Z"
+        },
+        "food": {
+          "quantity": 800,
+          "unit": "person_days",
+          "days_left": 1.78,
+          "as_of": "2026-11-20T10:00:15Z"
+        },
+        "medicine": {
+          "quantity": 2,
+          "unit": "kits",
+          "days_left": null,
+          "as_of": "2026-11-20T10:00:15Z"
+        },
+        "blankets": {
+          "quantity": 200,
+          "unit": "pieces",
+          "days_left": null,
+          "as_of": "2026-11-20T10:00:15Z"
+        }
+      },
+      "requests": [
+        {
+          "item": "medicine",
+          "quantity_needed": 12,
+          "urgency": "high",
+          "medical_flag": true,
+          "reported_at": "2026-11-20T10:02:10Z"
+        }
+      ],
+      "status": "confirmed",
+      "confidence": 0.85,
+      "last_report_at": "2026-11-20T10:03:50Z",
+      "silent": false,
+      "flags": [],
+      "open_task_id": null,
+      "priority": {
+        "tier": "override",
+        "score": 88,
+        "reasons": [
+          "Confirmed medical emergency (confidence 0.85)",
+          "1.5 days of water left"
+        ]
+      }
+    },
+    {
+      "camp_id": "camp-e",
+      "name": "Camp E",
+      "location": {
+        "lat": 12.925,
+        "lng": 74.82
+      },
+      "access_difficulty": 0.2,
+      "headcount": 500,
+      "capacity": 600,
+      "vulnerable_counts": {
+        "elderly": 0,
+        "children": 0,
+        "medical": 0
+      },
+      "stock": {
+        "water": {
+          "quantity": 1500,
+          "unit": "person_days",
+          "days_left": 3.0,
+          "as_of": "2026-11-20T10:00:15Z"
+        },
+        "food": {
+          "quantity": 1700,
+          "unit": "person_days",
+          "days_left": 3.4,
+          "as_of": "2026-11-20T10:00:15Z"
+        },
+        "medicine": {
+          "quantity": 8,
+          "unit": "kits",
+          "days_left": null,
+          "as_of": "2026-11-20T10:00:15Z"
+        },
+        "blankets": {
+          "quantity": 400,
+          "unit": "pieces",
+          "days_left": null,
+          "as_of": "2026-11-20T10:00:15Z"
+        }
+      },
+      "requests": [],
+      "status": "confirmed",
+      "confidence": 0.88,
+      "last_report_at": "2026-11-20T10:04:20Z",
+      "silent": false,
+      "flags": [
+        "possible_duplicate"
+      ],
+      "open_task_id": null,
+      "priority": {
+        "tier": "low",
+        "score": 12,
+        "reasons": [
+          "3.0 days of water left",
+          "Duplicate request flagged for review"
+        ]
+      }
+    }
+  ]
+}

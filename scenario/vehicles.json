@@ -1,0 +1,23 @@
+[
+  {
+    "id": "veh-1",
+    "name": "Truck 1",
+    "kind": "truck",
+    "home_depot": "depot-1",
+    "simulated": true
+  },
+  {
+    "id": "veh-2",
+    "name": "Truck 2",
+    "kind": "truck",
+    "home_depot": "depot-2",
+    "simulated": true
+  },
+  {
+    "id": "veh-3",
+    "name": "Boat 1",
+    "kind": "boat",
+    "home_depot": "depot-1",
+    "simulated": true
+  }
+]

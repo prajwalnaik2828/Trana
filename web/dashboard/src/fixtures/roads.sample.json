@@ -1,0 +1,26 @@
+{
+  "as_of": "2026-11-20T10:04:30Z",
+  "state_version": "sv-0042",
+  "roads": [
+    {
+      "road_id": "road-r1",
+      "status": "flooded",
+      "confidence": 0.55,
+      "band": "unconfirmed",
+      "last_report_at": "2026-11-20T10:01:05Z",
+      "warnings": [
+        "Single unverified report"
+      ]
+    },
+    {
+      "road_id": "road-r2",
+      "status": "unknown",
+      "confidence": 0.0,
+      "band": "uncertain",
+      "last_report_at": null,
+      "warnings": [
+        "No recent report: do not recommend as safe"
+      ]
+    }
+  ]
+}

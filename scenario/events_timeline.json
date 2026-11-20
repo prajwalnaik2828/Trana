@@ -1,0 +1,1241 @@
+{
+  "simulated": true,
+  "duration_min": 8.0,
+  "events": [
+    {
+      "t_min": 0.0,
+      "event": {
+        "type": "site_registered",
+        "subject": "camp-a",
+        "payload": {
+          "kind": "camp",
+          "name": "Camp A",
+          "location": {
+            "lat": 12.915,
+            "lng": 74.856
+          },
+          "capacity": 1200,
+          "access_difficulty": 0.1
+        },
+        "severity": "info",
+        "source": "coordinator",
+        "author_id": "coord-01",
+        "verified_by": null,
+        "schema_version": "1"
+      }
+    },
+    {
+      "t_min": 0.0,
+      "event": {
+        "type": "site_registered",
+        "subject": "camp-b",
+        "payload": {
+          "kind": "camp",
+          "name": "Camp B",
+          "location": {
+            "lat": 12.968,
+            "lng": 74.905
+          },
+          "capacity": 400,
+          "access_difficulty": 0.8
+        },
+        "severity": "info",
+        "source": "coordinator",
+        "author_id": "coord-01",
+        "verified_by": null,
+        "schema_version": "1"
+      }
+    },
+    {
+      "t_min": 0.0,
+      "event": {
+        "type": "site_registered",
+        "subject": "camp-c",
+        "payload": {
+          "kind": "camp",
+          "name": "Camp C",
+          "location": {
+            "lat": 12.89,
+            "lng": 74.835
+          },
+          "capacity": 700,
+          "access_difficulty": 0.4
+        },
+        "severity": "info",
+        "source": "coordinator",
+        "author_id": "coord-01",
+        "verified_by": null,
+        "schema_version": "1"
+      }
+    },
+    {
+      "t_min": 0.0,
+      "event": {
+        "type": "site_registered",
+        "subject": "camp-d",
+        "payload": {
+          "kind": "camp",
+          "name": "Camp D",
+          "location": {
+            "lat": 12.935,
+            "lng": 74.885
+          },
+          "capacity": 500,
+          "access_difficulty": 0.4
+        },
+        "severity": "info",
+        "source": "coordinator",
+        "author_id": "coord-01",
+        "verified_by": null,
+        "schema_version": "1"
+      }
+    },
+    {
+      "t_min": 0.0,
+      "event": {
+        "type": "site_registered",
+        "subject": "camp-e",
+        "payload": {
+          "kind": "camp",
+          "name": "Camp E",
+          "location": {
+            "lat": 12.925,
+            "lng": 74.82
+          },
+          "capacity": 600,
+          "access_difficulty": 0.2
+        },
+        "severity": "info",
+        "source": "coordinator",
+        "author_id": "coord-01",
+        "verified_by": null,
+        "schema_version": "1"
+      }
+    },
+    {
+      "t_min": 0.0,
+      "event": {
+        "type": "site_registered",
+        "subject": "depot-1",
+        "payload": {
+          "kind": "depot",
+          "name": "Depot 1",
+          "location": {
+            "lat": 12.905,
+            "lng": 74.845
+          }
+        },
+        "severity": "info",
+        "source": "coordinator",
+        "author_id": "coord-01",
+        "verified_by": null,
+        "schema_version": "1"
+      }
+    },
+    {
+      "t_min": 0.0,
+      "event": {
+        "type": "site_registered",
+        "subject": "depot-2",
+        "payload": {
+          "kind": "depot",
+          "name": "Depot 2",
+          "location": {
+            "lat": 12.945,
+            "lng": 74.87
+          }
+        },
+        "severity": "info",
+        "source": "coordinator",
+        "author_id": "coord-01",
+        "verified_by": null,
+        "schema_version": "1"
+      }
+    },
+    {
+      "t_min": 0.0,
+      "event": {
+        "type": "stock_report",
+        "subject": "depot-1",
+        "payload": {
+          "item": "water",
+          "quantity": 20000.0,
+          "unit": "person_days"
+        },
+        "severity": "info",
+        "source": "coordinator",
+        "author_id": "coord-01",
+        "verified_by": null,
+        "schema_version": "1"
+      }
+    },
+    {
+      "t_min": 0.0,
+      "event": {
+        "type": "stock_report",
+        "subject": "depot-1",
+        "payload": {
+          "item": "food",
+          "quantity": 24000.0,
+          "unit": "person_days"
+        },
+        "severity": "info",
+        "source": "coordinator",
+        "author_id": "coord-01",
+        "verified_by": null,
+        "schema_version": "1"
+      }
+    },
+    {
+      "t_min": 0.0,
+      "event": {
+        "type": "stock_report",
+        "subject": "depot-1",
+        "payload": {
+          "item": "medicine",
+          "quantity": 80.0,
+          "unit": "kits"
+        },
+        "severity": "info",
+        "source": "coordinator",
+        "author_id": "coord-01",
+        "verified_by": null,
+        "schema_version": "1"
+      }
+    },
+    {
+      "t_min": 0.0,
+      "event": {
+        "type": "stock_report",
+        "subject": "depot-1",
+        "payload": {
+          "item": "blankets",
+          "quantity": 4000.0,
+          "unit": "pieces"
+        },
+        "severity": "info",
+        "source": "coordinator",
+        "author_id": "coord-01",
+        "verified_by": null,
+        "schema_version": "1"
+      }
+    },
+    {
+      "t_min": 0.0,
+      "event": {
+        "type": "stock_report",
+        "subject": "depot-2",
+        "payload": {
+          "item": "water",
+          "quantity": 6000.0,
+          "unit": "person_days"
+        },
+        "severity": "info",
+        "source": "coordinator",
+        "author_id": "coord-01",
+        "verified_by": null,
+        "schema_version": "1"
+      }
+    },
+    {
+      "t_min": 0.0,
+      "event": {
+        "type": "stock_report",
+        "subject": "depot-2",
+        "payload": {
+          "item": "food",
+          "quantity": 7000.0,
+          "unit": "person_days"
+        },
+        "severity": "info",
+        "source": "coordinator",
+        "author_id": "coord-01",
+        "verified_by": null,
+        "schema_version": "1"
+      }
+    },
+    {
+      "t_min": 0.0,
+      "event": {
+        "type": "stock_report",
+        "subject": "depot-2",
+        "payload": {
+          "item": "medicine",
+          "quantity": 25.0,
+          "unit": "kits"
+        },
+        "severity": "info",
+        "source": "coordinator",
+        "author_id": "coord-01",
+        "verified_by": null,
+        "schema_version": "1"
+      }
+    },
+    {
+      "t_min": 0.0,
+      "event": {
+        "type": "stock_report",
+        "subject": "depot-2",
+        "payload": {
+          "item": "blankets",
+          "quantity": 1200.0,
+          "unit": "pieces"
+        },
+        "severity": "info",
+        "source": "coordinator",
+        "author_id": "coord-01",
+        "verified_by": null,
+        "schema_version": "1"
+      }
+    },
+    {
+      "t_min": 0.17,
+      "event": {
+        "type": "camp_status",
+        "subject": "camp-a",
+        "payload": {
+          "headcount": 1000,
+          "capacity": 1200,
+          "vulnerable_counts": {
+            "elderly": 80,
+            "children": 220,
+            "medical": 5
+          }
+        },
+        "severity": "info",
+        "source": "camp_lead",
+        "author_id": "lead-a1",
+        "verified_by": null,
+        "schema_version": "1"
+      }
+    },
+    {
+      "t_min": 0.17,
+      "event": {
+        "type": "camp_status",
+        "subject": "camp-b",
+        "payload": {
+          "headcount": 300,
+          "capacity": 400
+        },
+        "severity": "info",
+        "source": "camp_lead",
+        "author_id": "lead-b1",
+        "verified_by": null,
+        "schema_version": "1"
+      }
+    },
+    {
+      "t_min": 0.17,
+      "event": {
+        "type": "camp_status",
+        "subject": "camp-c",
+        "payload": {
+          "headcount": 600,
+          "capacity": 700
+        },
+        "severity": "info",
+        "source": "camp_lead",
+        "author_id": "lead-c1",
+        "verified_by": null,
+        "schema_version": "1"
+      }
+    },
+    {
+      "t_min": 0.17,
+      "event": {
+        "type": "camp_status",
+        "subject": "camp-d",
+        "payload": {
+          "headcount": 450,
+          "capacity": 500,
+          "vulnerable_counts": {
+            "elderly": 40,
+            "children": 90,
+            "medical": 9
+          }
+        },
+        "severity": "info",
+        "source": "camp_lead",
+        "author_id": "lead-d1",
+        "verified_by": null,
+        "schema_version": "1"
+      }
+    },
+    {
+      "t_min": 0.17,
+      "event": {
+        "type": "camp_status",
+        "subject": "camp-e",
+        "payload": {
+          "headcount": 500,
+          "capacity": 600
+        },
+        "severity": "info",
+        "source": "camp_lead",
+        "author_id": "lead-e1",
+        "verified_by": null,
+        "schema_version": "1"
+      }
+    },
+    {
+      "t_min": 0.25,
+      "event": {
+        "type": "stock_report",
+        "subject": "camp-a",
+        "payload": {
+          "item": "water",
+          "quantity": 2500.0,
+          "unit": "person_days"
+        },
+        "severity": "info",
+        "source": "camp_lead",
+        "author_id": "lead-a1",
+        "verified_by": null,
+        "schema_version": "1"
+      }
+    },
+    {
+      "t_min": 0.25,
+      "event": {
+        "type": "stock_report",
+        "subject": "camp-a",
+        "payload": {
+          "item": "food",
+          "quantity": 3000.0,
+          "unit": "person_days"
+        },
+        "severity": "info",
+        "source": "camp_lead",
+        "author_id": "lead-a1",
+        "verified_by": null,
+        "schema_version": "1"
+      }
+    },
+    {
+      "t_min": 0.25,
+      "event": {
+        "type": "stock_report",
+        "subject": "camp-a",
+        "payload": {
+          "item": "medicine",
+          "quantity": 10.0,
+          "unit": "kits"
+        },
+        "severity": "info",
+        "source": "camp_lead",
+        "author_id": "lead-a1",
+        "verified_by": null,
+        "schema_version": "1"
+      }
+    },
+    {
+      "t_min": 0.25,
+      "event": {
+        "type": "stock_report",
+        "subject": "camp-a",
+        "payload": {
+          "item": "blankets",
+          "quantity": 800.0,
+          "unit": "pieces"
+        },
+        "severity": "info",
+        "source": "camp_lead",
+        "author_id": "lead-a1",
+        "verified_by": null,
+        "schema_version": "1"
+      }
+    },
+    {
+      "t_min": 0.25,
+      "event": {
+        "type": "stock_report",
+        "subject": "camp-b",
+        "payload": {
+          "item": "water",
+          "quantity": 300.0,
+          "unit": "person_days"
+        },
+        "severity": "info",
+        "source": "camp_lead",
+        "author_id": "lead-b1",
+        "verified_by": null,
+        "schema_version": "1"
+      }
+    },
+    {
+      "t_min": 0.25,
+      "event": {
+        "type": "stock_report",
+        "subject": "camp-b",
+        "payload": {
+          "item": "food",
+          "quantity": 450.0,
+          "unit": "person_days"
+        },
+        "severity": "info",
+        "source": "camp_lead",
+        "author_id": "lead-b1",
+        "verified_by": null,
+        "schema_version": "1"
+      }
+    },
+    {
+      "t_min": 0.25,
+      "event": {
+        "type": "stock_report",
+        "subject": "camp-b",
+        "payload": {
+          "item": "medicine",
+          "quantity": 4.0,
+          "unit": "kits"
+        },
+        "severity": "info",
+        "source": "camp_lead",
+        "author_id": "lead-b1",
+        "verified_by": null,
+        "schema_version": "1"
+      }
+    },
+    {
+      "t_min": 0.25,
+      "event": {
+        "type": "stock_report",
+        "subject": "camp-b",
+        "payload": {
+          "item": "blankets",
+          "quantity": 120.0,
+          "unit": "pieces"
+        },
+        "severity": "info",
+        "source": "camp_lead",
+        "author_id": "lead-b1",
+        "verified_by": null,
+        "schema_version": "1"
+      }
+    },
+    {
+      "t_min": 0.25,
+      "event": {
+        "type": "stock_report",
+        "subject": "camp-c",
+        "payload": {
+          "item": "water",
+          "quantity": 1200.0,
+          "unit": "person_days"
+        },
+        "severity": "info",
+        "source": "camp_lead",
+        "author_id": "lead-c1",
+        "verified_by": null,
+        "schema_version": "1"
+      }
+    },
+    {
+      "t_min": 0.25,
+      "event": {
+        "type": "stock_report",
+        "subject": "camp-c",
+        "payload": {
+          "item": "food",
+          "quantity": 1500.0,
+          "unit": "person_days"
+        },
+        "severity": "info",
+        "source": "camp_lead",
+        "author_id": "lead-c1",
+        "verified_by": null,
+        "schema_version": "1"
+      }
+    },
+    {
+      "t_min": 0.25,
+      "event": {
+        "type": "stock_report",
+        "subject": "camp-c",
+        "payload": {
+          "item": "medicine",
+          "quantity": 6.0,
+          "unit": "kits"
+        },
+        "severity": "info",
+        "source": "camp_lead",
+        "author_id": "lead-c1",
+        "verified_by": null,
+        "schema_version": "1"
+      }
+    },
+    {
+      "t_min": 0.25,
+      "event": {
+        "type": "stock_report",
+        "subject": "camp-c",
+        "payload": {
+          "item": "blankets",
+          "quantity": 300.0,
+          "unit": "pieces"
+        },
+        "severity": "info",
+        "source": "camp_lead",
+        "author_id": "lead-c1",
+        "verified_by": null,
+        "schema_version": "1"
+      }
+    },
+    {
+      "t_min": 0.25,
+      "event": {
+        "type": "stock_report",
+        "subject": "camp-d",
+        "payload": {
+          "item": "water",
+          "quantity": 675.0,
+          "unit": "person_days"
+        },
+        "severity": "info",
+        "source": "camp_lead",
+        "author_id": "lead-d1",
+        "verified_by": null,
+        "schema_version": "1"
+      }
+    },
+    {
+      "t_min": 0.25,
+      "event": {
+        "type": "stock_report",
+        "subject": "camp-d",
+        "payload": {
+          "item": "food",
+          "quantity": 800.0,
+          "unit": "person_days"
+        },
+        "severity": "info",
+        "source": "camp_lead",
+        "author_id": "lead-d1",
+        "verified_by": null,
+        "schema_version": "1"
+      }
+    },
+    {
+      "t_min": 0.25,
+      "event": {
+        "type": "stock_report",
+        "subject": "camp-d",
+        "payload": {
+          "item": "medicine",
+          "quantity": 2.0,
+          "unit": "kits"
+        },
+        "severity": "info",
+        "source": "camp_lead",
+        "author_id": "lead-d1",
+        "verified_by": null,
+        "schema_version": "1"
+      }
+    },
+    {
+      "t_min": 0.25,
+      "event": {
+        "type": "stock_report",
+        "subject": "camp-d",
+        "payload": {
+          "item": "blankets",
+          "quantity": 200.0,
+          "unit": "pieces"
+        },
+        "severity": "info",
+        "source": "camp_lead",
+        "author_id": "lead-d1",
+        "verified_by": null,
+        "schema_version": "1"
+      }
+    },
+    {
+      "t_min": 0.25,
+      "event": {
+        "type": "stock_report",
+        "subject": "camp-e",
+        "payload": {
+          "item": "water",
+          "quantity": 1500.0,
+          "unit": "person_days"
+        },
+        "severity": "info",
+        "source": "camp_lead",
+        "author_id": "lead-e1",
+        "verified_by": null,
+        "schema_version": "1"
+      }
+    },
+    {
+      "t_min": 0.25,
+      "event": {
+        "type": "stock_report",
+        "subject": "camp-e",
+        "payload": {
+          "item": "food",
+          "quantity": 1700.0,
+          "unit": "person_days"
+        },
+        "severity": "info",
+        "source": "camp_lead",
+        "author_id": "lead-e1",
+        "verified_by": null,
+        "schema_version": "1"
+      }
+    },
+    {
+      "t_min": 0.25,
+      "event": {
+        "type": "stock_report",
+        "subject": "camp-e",
+        "payload": {
+          "item": "medicine",
+          "quantity": 8.0,
+          "unit": "kits"
+        },
+        "severity": "info",
+        "source": "camp_lead",
+        "author_id": "lead-e1",
+        "verified_by": null,
+        "schema_version": "1"
+      }
+    },
+    {
+      "t_min": 0.25,
+      "event": {
+        "type": "stock_report",
+        "subject": "camp-e",
+        "payload": {
+          "item": "blankets",
+          "quantity": 400.0,
+          "unit": "pieces"
+        },
+        "severity": "info",
+        "source": "camp_lead",
+        "author_id": "lead-e1",
+        "verified_by": null,
+        "schema_version": "1"
+      }
+    },
+    {
+      "t_min": 1.08,
+      "event": {
+        "type": "road_status",
+        "subject": "road-r1",
+        "payload": {
+          "road_id": "road-r1",
+          "status": "flooded",
+          "photo_tags": [
+            "road_flooded"
+          ]
+        },
+        "severity": "warning",
+        "source": "volunteer",
+        "author_id": "vol-02",
+        "verified_by": null,
+        "schema_version": "1",
+        "location": {
+          "lat": 12.92,
+          "lng": 74.87
+        }
+      }
+    },
+    {
+      "t_min": 1.17,
+      "event": {
+        "type": "water_level",
+        "subject": "sector-2",
+        "payload": {
+          "sector_id": "sector-2",
+          "level": "knee"
+        },
+        "severity": "warning",
+        "source": "volunteer",
+        "author_id": "vol-02",
+        "verified_by": null,
+        "schema_version": "1",
+        "location": {
+          "lat": 12.93,
+          "lng": 74.86
+        }
+      }
+    },
+    {
+      "t_min": 1.5,
+      "event": {
+        "type": "landslide_risk",
+        "subject": "sector-3",
+        "payload": {
+          "sector_id": "sector-3",
+          "risk": "medium"
+        },
+        "severity": "warning",
+        "source": "simulated_sensor",
+        "author_id": "sensor-03",
+        "verified_by": null,
+        "schema_version": "1"
+      }
+    },
+    {
+      "t_min": 2.0,
+      "event": {
+        "type": "camp_status",
+        "subject": "camp-a",
+        "payload": {
+          "headcount": 1000,
+          "capacity": 1200,
+          "vulnerable_counts": {
+            "elderly": 80,
+            "children": 220,
+            "medical": 5
+          }
+        },
+        "severity": "info",
+        "source": "camp_lead",
+        "author_id": "lead-a1",
+        "verified_by": null,
+        "schema_version": "1"
+      }
+    },
+    {
+      "t_min": 2.0,
+      "event": {
+        "type": "camp_status",
+        "subject": "camp-c",
+        "payload": {
+          "headcount": 600,
+          "capacity": 700
+        },
+        "severity": "info",
+        "source": "camp_lead",
+        "author_id": "lead-c1",
+        "verified_by": null,
+        "schema_version": "1"
+      }
+    },
+    {
+      "t_min": 2.0,
+      "event": {
+        "type": "camp_status",
+        "subject": "camp-d",
+        "payload": {
+          "headcount": 450,
+          "capacity": 500,
+          "vulnerable_counts": {
+            "elderly": 40,
+            "children": 90,
+            "medical": 9
+          }
+        },
+        "severity": "info",
+        "source": "camp_lead",
+        "author_id": "lead-d1",
+        "verified_by": null,
+        "schema_version": "1"
+      }
+    },
+    {
+      "t_min": 2.0,
+      "event": {
+        "type": "camp_status",
+        "subject": "camp-e",
+        "payload": {
+          "headcount": 500,
+          "capacity": 600
+        },
+        "severity": "info",
+        "source": "camp_lead",
+        "author_id": "lead-e1",
+        "verified_by": null,
+        "schema_version": "1"
+      }
+    },
+    {
+      "t_min": 2.17,
+      "event": {
+        "type": "shortage_request",
+        "subject": "camp-d",
+        "payload": {
+          "item": "medicine",
+          "quantity_needed": 12,
+          "urgency": "high",
+          "medical_flag": true,
+          "note": "Insulin and wound dressings"
+        },
+        "severity": "critical",
+        "source": "camp_lead",
+        "author_id": "lead-d1",
+        "verified_by": null,
+        "schema_version": "1"
+      }
+    },
+    {
+      "t_min": 2.5,
+      "event": {
+        "type": "volunteer_location",
+        "subject": "vol-01",
+        "payload": {},
+        "severity": "info",
+        "source": "volunteer",
+        "author_id": "vol-01",
+        "verified_by": null,
+        "schema_version": "1",
+        "location": {
+          "lat": 12.95,
+          "lng": 74.89,
+          "accuracy_m": 25
+        }
+      }
+    },
+    {
+      "t_min": 2.5,
+      "event": {
+        "type": "volunteer_location",
+        "subject": "vol-02",
+        "payload": {},
+        "severity": "info",
+        "source": "volunteer",
+        "author_id": "vol-02",
+        "verified_by": null,
+        "schema_version": "1",
+        "location": {
+          "lat": 12.93,
+          "lng": 74.86,
+          "accuracy_m": 30
+        }
+      }
+    },
+    {
+      "t_min": 3.0,
+      "event": {
+        "type": "team_dispatch",
+        "subject": "sector-2",
+        "payload": {
+          "team_id": "team-1",
+          "sector_id": "sector-2",
+          "status": "dispatched"
+        },
+        "severity": "info",
+        "source": "coordinator",
+        "author_id": "coord-01",
+        "verified_by": null,
+        "schema_version": "1"
+      }
+    },
+    {
+      "t_min": 4.0,
+      "event": {
+        "type": "camp_status",
+        "subject": "camp-a",
+        "payload": {
+          "headcount": 1000,
+          "capacity": 1200,
+          "vulnerable_counts": {
+            "elderly": 80,
+            "children": 220,
+            "medical": 5
+          }
+        },
+        "severity": "info",
+        "source": "camp_lead",
+        "author_id": "lead-a1",
+        "verified_by": null,
+        "schema_version": "1"
+      }
+    },
+    {
+      "t_min": 4.0,
+      "event": {
+        "type": "camp_status",
+        "subject": "camp-c",
+        "payload": {
+          "headcount": 600,
+          "capacity": 700
+        },
+        "severity": "info",
+        "source": "camp_lead",
+        "author_id": "lead-c1",
+        "verified_by": null,
+        "schema_version": "1"
+      }
+    },
+    {
+      "t_min": 4.0,
+      "event": {
+        "type": "camp_status",
+        "subject": "camp-d",
+        "payload": {
+          "headcount": 450,
+          "capacity": 500,
+          "vulnerable_counts": {
+            "elderly": 40,
+            "children": 90,
+            "medical": 9
+          }
+        },
+        "severity": "info",
+        "source": "camp_lead",
+        "author_id": "lead-d1",
+        "verified_by": null,
+        "schema_version": "1"
+      }
+    },
+    {
+      "t_min": 4.0,
+      "event": {
+        "type": "camp_status",
+        "subject": "camp-e",
+        "payload": {
+          "headcount": 500,
+          "capacity": 600
+        },
+        "severity": "info",
+        "source": "camp_lead",
+        "author_id": "lead-e1",
+        "verified_by": null,
+        "schema_version": "1"
+      }
+    },
+    {
+      "t_min": 5.0,
+      "event": {
+        "type": "volunteer_location",
+        "subject": "vol-01",
+        "payload": {},
+        "severity": "info",
+        "source": "volunteer",
+        "author_id": "vol-01",
+        "verified_by": null,
+        "schema_version": "1",
+        "location": {
+          "lat": 12.95,
+          "lng": 74.89,
+          "accuracy_m": 25
+        }
+      }
+    },
+    {
+      "t_min": 5.0,
+      "event": {
+        "type": "volunteer_location",
+        "subject": "vol-02",
+        "payload": {},
+        "severity": "info",
+        "source": "volunteer",
+        "author_id": "vol-02",
+        "verified_by": null,
+        "schema_version": "1",
+        "location": {
+          "lat": 12.93,
+          "lng": 74.86,
+          "accuracy_m": 30
+        }
+      }
+    },
+    {
+      "t_min": 6.0,
+      "event": {
+        "type": "camp_status",
+        "subject": "camp-a",
+        "payload": {
+          "headcount": 1000,
+          "capacity": 1200,
+          "vulnerable_counts": {
+            "elderly": 80,
+            "children": 220,
+            "medical": 5
+          }
+        },
+        "severity": "info",
+        "source": "camp_lead",
+        "author_id": "lead-a1",
+        "verified_by": null,
+        "schema_version": "1"
+      }
+    },
+    {
+      "t_min": 6.0,
+      "event": {
+        "type": "camp_status",
+        "subject": "camp-c",
+        "payload": {
+          "headcount": 600,
+          "capacity": 700
+        },
+        "severity": "info",
+        "source": "camp_lead",
+        "author_id": "lead-c1",
+        "verified_by": null,
+        "schema_version": "1"
+      }
+    },
+    {
+      "t_min": 6.0,
+      "event": {
+        "type": "camp_status",
+        "subject": "camp-d",
+        "payload": {
+          "headcount": 450,
+          "capacity": 500,
+          "vulnerable_counts": {
+            "elderly": 40,
+            "children": 90,
+            "medical": 9
+          }
+        },
+        "severity": "info",
+        "source": "camp_lead",
+        "author_id": "lead-d1",
+        "verified_by": null,
+        "schema_version": "1"
+      }
+    },
+    {
+      "t_min": 6.0,
+      "event": {
+        "type": "camp_status",
+        "subject": "camp-e",
+        "payload": {
+          "headcount": 500,
+          "capacity": 600
+        },
+        "severity": "info",
+        "source": "camp_lead",
+        "author_id": "lead-e1",
+        "verified_by": null,
+        "schema_version": "1"
+      }
+    },
+    {
+      "t_min": 8.0,
+      "event": {
+        "type": "camp_status",
+        "subject": "camp-a",
+        "payload": {
+          "headcount": 1000,
+          "capacity": 1200,
+          "vulnerable_counts": {
+            "elderly": 80,
+            "children": 220,
+            "medical": 5
+          }
+        },
+        "severity": "info",
+        "source": "camp_lead",
+        "author_id": "lead-a1",
+        "verified_by": null,
+        "schema_version": "1"
+      }
+    },
+    {
+      "t_min": 8.0,
+      "event": {
+        "type": "camp_status",
+        "subject": "camp-c",
+        "payload": {
+          "headcount": 600,
+          "capacity": 700
+        },
+        "severity": "info",
+        "source": "camp_lead",
+        "author_id": "lead-c1",
+        "verified_by": null,
+        "schema_version": "1"
+      }
+    },
+    {
+      "t_min": 8.0,
+      "event": {
+        "type": "camp_status",
+        "subject": "camp-d",
+        "payload": {
+          "headcount": 450,
+          "capacity": 500,
+          "vulnerable_counts": {
+            "elderly": 40,
+            "children": 90,
+            "medical": 9
+          }
+        },
+        "severity": "info",
+        "source": "camp_lead",
+        "author_id": "lead-d1",
+        "verified_by": null,
+        "schema_version": "1"
+      }
+    },
+    {
+      "t_min": 8.0,
+      "event": {
+        "type": "camp_status",
+        "subject": "camp-e",
+        "payload": {
+          "headcount": 500,
+          "capacity": 600
+        },
+        "severity": "info",
+        "source": "camp_lead",
+        "author_id": "lead-e1",
+        "verified_by": null,
+        "schema_version": "1"
+      }
+    }
+  ],
+  "reactive": [
+    {
+      "after_task_min": 0.3,
+      "task_camp_id": "camp-b",
+      "event": {
+        "type": "task_accepted",
+        "subject": "$TASK_ID",
+        "payload": {
+          "task_id": "$TASK_ID"
+        },
+        "severity": "info",
+        "source": "volunteer",
+        "author_id": "$ASSIGNEE",
+        "verified_by": null,
+        "schema_version": "1"
+      }
+    },
+    {
+      "after_task_min": 1.1,
+      "task_camp_id": "camp-b",
+      "event": {
+        "type": "verification_report",
+        "subject": "camp-b",
+        "payload": {
+          "task_id": "$TASK_ID",
+          "camp_id": "camp-b",
+          "outcome": "differs",
+          "observed": {
+            "headcount": 310,
+            "vulnerable_counts": {
+              "elderly": 25,
+              "children": 60,
+              "medical": 2
+            },
+            "stock": {
+              "water": 90,
+              "food": 200
+            }
+          },
+          "photo_tags": [
+            "supplies_low"
+          ],
+          "note": "Water almost finished"
+        },
+        "severity": "critical",
+        "source": "volunteer",
+        "author_id": "$ASSIGNEE",
+        "verified_by": "$ASSIGNEE",
+        "schema_version": "1",
+        "location": {
+          "lat": 12.967,
+          "lng": 74.904
+        }
+      }
+    }
+  ]
+}
