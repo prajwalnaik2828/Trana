@@ -175,6 +175,11 @@ def volunteer_user_ids():
 # SECTION C (Person C: routing, insights, simulate)
 # ==============================================================================
 
-# Routing penalties and thresholds
+# Routing parameters and closure penalties (DEMO ASSUMPTION)
+ROUTE_AVG_SPEED_KMH = 30
+ROUTE_UNCONFIRMED_CLOSURE_PENALTY_MIN = 20
+ROUTE_UNKNOWN_ROAD_PENALTY_MIN = 60
+MINUTES_PER_HOUR = 60
+
 # Baseline comparison metrics
 # Simulation parameters
