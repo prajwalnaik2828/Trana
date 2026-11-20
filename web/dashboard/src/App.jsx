@@ -24,6 +24,8 @@ export default function App() {
   const [tasks, setTasks] = useState([]);
   const [selectedCampId, setSelectedCampId] = useState(null);
   const [refetchSignal, setRefetchSignal] = useState(0);
+  const [planUpdateSignal, setPlanUpdateSignal] = useState(0);
+  const [taskUpdateSignal, setTaskUpdateSignal] = useState(0);
 
   // Unified State Hook (Camps, Depots, Roads)
   const { camps, depots, roads, asOf, stateVersion, error: stateError } = useCamps(refetchSignal);
@@ -43,8 +45,17 @@ export default function App() {
       });
     } else if (type === 'state_changed') {
       setRefetchSignal((s) => s + 1);
+      setPlanUpdateSignal((s) => s + 1);
+    } else if (type === 'plan_updated') {
+      setPlanUpdateSignal((s) => s + 1);
     } else if (type === 'task_updated') {
-      getTasks().then(setTasks).catch(() => {});
+      setTaskUpdateSignal((s) => s + 1);
+      getTasks()
+        .then((res) => {
+          if (Array.isArray(res)) setTasks(res);
+          else if (res && Array.isArray(res.tasks)) setTasks(res.tasks);
+        })
+        .catch(() => {});
     }
   }, []);
 
@@ -73,6 +84,21 @@ export default function App() {
         else if (res && Array.isArray(res.tasks)) setTasks(res.tasks);
       })
       .catch((err) => console.warn('getTasks failed:', err));
+  }, []);
+
+  // Merge new events into main events feed (deduplicated by id)
+  const handleMergeEvents = useCallback((newEvents) => {
+    if (!newEvents || newEvents.length === 0) return;
+    setEvents((prev) => {
+      const existingIds = new Set(prev.map((e) => e.id));
+      const toAdd = newEvents.filter((e) => e && e.id && !existingIds.has(e.id));
+      if (toAdd.length === 0) return prev;
+      const next = [...prev, ...toAdd];
+      if (next.length > MAX_EVENTS) {
+        return next.slice(next.length - MAX_EVENTS);
+      }
+      return next;
+    });
   }, []);
 
   // Sync selected camp with latest camps data
@@ -185,8 +211,24 @@ export default function App() {
             lastEventTime={lastEventTime}
           />
         )}
-        {screen === 'Plan' && <Plan />}
-        {screen === 'Tasks' && <Tasks />}
+        {screen === 'Plan' && (
+          <Plan
+            camps={camps}
+            depots={depots}
+            events={events}
+            cursor={cursor}
+            session={session}
+            isDisconnected={isDisconnected}
+            onMergeEvents={handleMergeEvents}
+            refreshSignal={planUpdateSignal}
+          />
+        )}
+        {screen === 'Tasks' && (
+          <Tasks
+            tasks={tasks}
+            refreshSignal={taskUpdateSignal}
+          />
+        )}
         {screen === 'Insights' && <Insights />}
         {screen === 'WhatIf' && <WhatIf />}
       </main>

@@ -1,11 +1,26 @@
 /**
- * ReasonList Component Placeholder.
+ * ReasonList Component.
+ *
+ * Renders a plain bullet list of rule-based explanation strings directly from the API.
+ * Never invent or write custom reasons.
+ *
  * Owner: Person C (Command).
- * Formats transparent, rule-based reasons explaining priority and allocation decisions.
  */
 
 import React from 'react';
 
-export default function ReasonList() {
-  return <div className="text-xs text-slate-400 p-2">ReasonList Placeholder</div>;
+export default function ReasonList({ reasons = [] }) {
+  if (!reasons || reasons.length === 0) {
+    return <span className="text-slate-500 italic text-xs">No reasons provided</span>;
+  }
+
+  return (
+    <ul className="list-disc list-inside space-y-0.5 text-xs text-slate-300">
+      {reasons.map((r, i) => (
+        <li key={i} className="leading-tight">
+          {r}
+        </li>
+      ))}
+    </ul>
+  );
 }
