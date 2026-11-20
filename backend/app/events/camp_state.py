@@ -2,6 +2,7 @@
 Owner: Person A.
 """
 
+from collections import defaultdict
 from copy import deepcopy
 from datetime import datetime, timezone
 import hashlib
@@ -22,13 +23,19 @@ def register_state_decorator(fn: Callable):
     STATE_DECORATORS.append(fn)
 
 
-def _plan_inputs(camps: list[dict], depots: list[dict], roads: list[dict]) -> dict:
+def _plan_inputs(
+    camps: list[dict],
+    depots: list[dict],
+    roads: list[dict],
+    internal: dict | None = None,
+) -> dict:
     """Extract plan-relevant inputs per N5.
 
     Never include confidence numbers, scores, timestamps, or open_task_id.
     """
     plan_camps = []
     for c in camps:
+        cid = c["camp_id"]
         stock_quantities = {
             item: entry["quantity"]
             for item, entry in sorted(c.get("stock", {}).items())
@@ -42,9 +49,10 @@ def _plan_inputs(camps: list[dict], depots: list[dict], roads: list[dict]) -> di
             }
             for r in sorted(c.get("requests", []), key=lambda x: x["item"])
         ]
+        in_trans = (internal or {}).get(cid, {}).get("in_transit", {})
         plan_camps.append(
             {
-                "camp_id": c["camp_id"],
+                "camp_id": cid,
                 "headcount": c.get("headcount"),
                 "vulnerable_counts": c.get("vulnerable_counts") or {},
                 "access_difficulty": c.get("access_difficulty", 0.0),
@@ -53,7 +61,7 @@ def _plan_inputs(camps: list[dict], depots: list[dict], roads: list[dict]) -> di
                 "status_band": c.get("status"),
                 "silent": c.get("silent", False),
                 "priority_tier": c.get("priority", {}).get("tier", "low"),
-                "in_transit": 0,  # placeholder per N5
+                "in_transit": {k: v for k, v in sorted(in_trans.items())},
             }
         )
 
@@ -194,12 +202,7 @@ def camp_state(events: list[dict], now: datetime | None = None) -> dict:
                         reqs[item] = (obs, ev)
 
         elif ev_type == "delivery_update":
-            c_id = payload.get("camp_id")
-            if c_id in camps_meta and payload.get("status") == "delivered":
-                obs = observation_time(ev)
-                prev_deliv = camp_deliveries.get(c_id)
-                if prev_deliv is None or obs >= prev_deliv:
-                    camp_deliveries[c_id] = obs
+            pass
 
         elif ev_type == "road_status":
             road_id = payload.get("road_id") or subject
@@ -208,6 +211,47 @@ def camp_state(events: list[dict], now: datetime | None = None) -> dict:
                 prev = road_statuses.get(road_id)
                 if prev is None or obs >= prev[0]:
                     road_statuses[road_id] = (obs, ev)
+
+    # 2b. Delivery Accounting (Phase 9)
+    # Group delivery_update events by allocation_id; arrival order gives seq
+    allocations_by_id: dict[str, list[dict]] = {}
+    for ev in sorted_events:
+        if ev.get("type") == "delivery_update":
+            payload = ev.get("payload", {})
+            alloc_id = payload.get("allocation_id") or ev.get("subject")
+            if alloc_id:
+                allocations_by_id.setdefault(alloc_id, []).append(ev)
+
+    camp_in_transit: dict[str, dict[str, float]] = defaultdict(lambda: defaultdict(float))
+    camp_delivered_additions: dict[str, dict[str, float]] = defaultdict(lambda: defaultdict(float))
+
+    for alloc_id, ev_list in allocations_by_id.items():
+        first_ev = ev_list[0]
+        first_time = observation_time(first_ev)
+        latest_ev = ev_list[-1]
+        latest_payload = latest_ev.get("payload", {})
+        alloc_status = latest_payload.get("status")
+        alloc_qty = float(latest_payload.get("quantity", 0))
+        c_id = latest_payload.get("camp_id")
+        item = latest_payload.get("item")
+
+        if not c_id or not item:
+            continue
+
+        if alloc_status in ("assigned", "in_transit"):
+            camp_in_transit[c_id][item] += alloc_qty
+        elif alloc_status == "delivered":
+            # Track latest delivered time for internal["last_delivery_at"]
+            deliv_obs = observation_time(latest_ev)
+            prev_d = camp_deliveries.get(c_id)
+            if prev_d is None or deliv_obs >= prev_d:
+                camp_deliveries[c_id] = deliv_obs
+
+            # Add to camp stock if allocation's first event time > camp's latest stock_report for that item
+            stock_info = camp_stocks.get(c_id, {}).get(item)
+            latest_stock_obs = stock_info[0] if stock_info else None
+            if latest_stock_obs is None or first_time > latest_stock_obs:
+                camp_delivered_additions[c_id][item] += alloc_qty
 
     # 3. Assemble CampState
     camps_list = []
@@ -233,16 +277,36 @@ def camp_state(events: list[dict], now: datetime | None = None) -> dict:
         for item, (obs, ev) in items_stock.items():
             qty = ev.get("payload", {}).get("quantity", 0)
             unit = ev.get("payload", {}).get("unit", "")
-            if item in ("water", "food") and headcount is not None and headcount > 0:
-                days_left = round(qty / headcount, 2)
-            else:
-                days_left = None
             stock_dict[item] = {
                 "quantity": qty,
                 "unit": unit,
-                "days_left": days_left,
+                "days_left": None,
                 "as_of": to_iso_z(obs),
             }
+
+        # Apply delivered additions
+        for item, add_qty in camp_delivered_additions.get(camp_id, {}).items():
+            if item in stock_dict:
+                stock_dict[item]["quantity"] += add_qty
+            else:
+                default_unit = (
+                    "person_days"
+                    if item in ("water", "food")
+                    else ("kits" if item == "medicine" else "pieces")
+                )
+                stock_dict[item] = {
+                    "quantity": add_qty,
+                    "unit": default_unit,
+                    "days_left": None,
+                    "as_of": to_iso_z(now),
+                }
+
+        # Recompute days_left after applying deliveries
+        for item, entry in stock_dict.items():
+            if item in ("water", "food") and headcount is not None and headcount > 0:
+                entry["days_left"] = round(entry["quantity"] / headcount, 2)
+            else:
+                entry["days_left"] = None
 
         # requests list
         requests_list = []
@@ -378,6 +442,7 @@ def camp_state(events: list[dict], now: datetime | None = None) -> dict:
             ),
             "request_confidence": request_confidence,
             "fact_times": fact_times,
+            "in_transit": dict(camp_in_transit.get(camp_id, {})),
         }
 
         camp_obj["priority"] = compute_priority(camp_obj, internal[camp_id], now)
@@ -392,8 +457,25 @@ def camp_state(events: list[dict], now: datetime | None = None) -> dict:
         for item, (obs, ev) in depot_stocks.get(depot_id, {}).items():
             qty = ev.get("payload", {}).get("quantity", 0)
             unit = ev.get("payload", {}).get("unit", "")
+
+            # Subtract allocations parsed to this depot whose first_event_time > obs
+            subtracted = 0
+            for alloc_id, ev_list in allocations_by_id.items():
+                parts = alloc_id.split(":", 3)
+                d_id = parts[3] if len(parts) == 4 else None
+                i_name = (
+                    parts[2]
+                    if len(parts) == 4
+                    else ev_list[-1].get("payload", {}).get("item")
+                )
+                first_t = observation_time(ev_list[0])
+                if d_id == depot_id and i_name == item:
+                    if first_t > obs:
+                        subtracted += ev_list[-1].get("payload", {}).get("quantity", 0)
+
+            available = max(0, qty - subtracted)
             depot_stock_dict[item] = {
-                "quantity": qty,
+                "quantity": available,
                 "unit": unit,
                 "days_left": None,
                 "as_of": to_iso_z(obs),
@@ -443,13 +525,14 @@ def camp_state(events: list[dict], now: datetime | None = None) -> dict:
 
     # 6. Compute state_version
     canonical_json = json.dumps(
-        _plan_inputs(camps_list, depots_list, roads_list),
+        _plan_inputs(camps_list, depots_list, roads_list, internal),
         sort_keys=True,
         separators=(",", ":"),
     )
     state_version = hashlib.sha1(canonical_json.encode("utf-8")).hexdigest()[:12]
 
     res = {
+        "as_of": to_iso_z(now),
         "camps": camps_list,
         "depots": depots_list,
         "roads": roads_list,
@@ -462,9 +545,10 @@ def camp_state(events: list[dict], now: datetime | None = None) -> dict:
 
 
 def public_view(state: dict) -> dict:
-    """Return public view of state, stripping internal working data."""
+    """Return public view of state, stripping internal working data and as_of."""
     view = dict(state)
     view.pop("internal", None)
+    view.pop("as_of", None)
     return view
 
 

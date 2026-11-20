@@ -23,6 +23,7 @@ import app.trust.confidence  # noqa: F401
 import app.trust.silence  # noqa: F401
 import app.sync.service  # noqa: F401
 import app.tasks.service  # noqa: F401
+import app.allocation.engine  # noqa: F401
 
 from app.events.router import router as events_router
 from app.sync.router import router as sync_router
