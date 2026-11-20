@@ -89,6 +89,9 @@ export default function Join({ onJoined }) {
 
       // Valid session
       saveSession(data);
+      if (typeof navigator !== 'undefined' && navigator.storage && typeof navigator.storage.persist === 'function') {
+        navigator.storage.persist().catch(() => {});
+      }
       if (onJoined) {
         onJoined(data);
       }
@@ -114,6 +117,9 @@ export default function Join({ onJoined }) {
       return;
     }
     saveSession(data);
+    if (typeof navigator !== 'undefined' && navigator.storage && typeof navigator.storage.persist === 'function') {
+      navigator.storage.persist().catch(() => {});
+    }
     if (onJoined) {
       onJoined(data);
     }

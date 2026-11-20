@@ -1,8 +1,10 @@
+// vite.config.js
 import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import fs from 'node:fs';
+import path from 'node:path';
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
@@ -28,7 +30,29 @@ export default defineConfig(({ mode }) => {
       target: apiTarget,
       changeOrigin: true,
     },
+    '/__stub': {
+      target: apiTarget,
+      changeOrigin: true,
+    },
   };
+
+  // Check if icons exist in public/icons
+  const hasIcon192 = fs.existsSync(path.resolve('public/icons/icon-192.png'));
+  const hasIcon512 = fs.existsSync(path.resolve('public/icons/icon-512.png'));
+  const manifestIcons = (hasIcon192 && hasIcon512)
+    ? [
+        {
+          src: '/icons/icon-192.png',
+          sizes: '192x192',
+          type: 'image/png',
+        },
+        {
+          src: '/icons/icon-512.png',
+          sizes: '512x512',
+          type: 'image/png',
+        },
+      ]
+    : undefined;
 
   return {
     plugins: [
@@ -38,26 +62,23 @@ export default defineConfig(({ mode }) => {
         strategies: 'injectManifest',
         srcDir: 'src/offline',
         filename: 'sw.js',
-        registerType: 'autoUpdate',
+        registerType: 'prompt',
+        devOptions: {
+          enabled: false,
+        },
+        injectManifest: {
+          globPatterns: ['**/*.{js,css,html,svg,png,ico,webmanifest}'],
+          globIgnores: ['**/tiles/**', 'tiles/**'],
+        },
         manifest: {
           name: 'TRANA Field',
           short_name: 'TRANA',
-          description: 'Offline-First Disaster Relief Allocation Field App',
-          theme_color: '#0284c7',
-          background_color: '#ffffff',
+          description: 'Offline-First Disaster Relief Allocation Engine',
           display: 'standalone',
-          icons: [
-            {
-              src: 'icons/icon-192.png',
-              sizes: '192x192',
-              type: 'image/png',
-            },
-            {
-              src: 'icons/icon-512.png',
-              sizes: '512x512',
-              type: 'image/png',
-            },
-          ],
+          start_url: '/',
+          theme_color: '#0284c7',
+          background_color: '#f8fafc',
+          icons: manifestIcons,
         },
       }),
     ],

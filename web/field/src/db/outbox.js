@@ -1,5 +1,5 @@
-// db/outbox.js
-// Purpose: Outbox event queue operations (enqueue, getPending, markSynced, prioritize urgent)
+// src/db/outbox.js
+// Purpose: Re-export outbox methods
 // Owner: Person B
 
-export const outboxDb = {};
+export * from '../sync/outbox.js';

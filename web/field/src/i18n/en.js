@@ -9,6 +9,8 @@ export default {
     needsHttps: 'This application requires HTTPS for offline security and service workers. Please access via HTTPS or localhost.',
     simulated: 'Demo: simulated data',
     storageWarning: 'Notice: Local storage is disabled or unavailable. Session will be kept in memory only.',
+    updateAvailable: 'A new version of TRANA Field is available.',
+    reload: 'Reload',
   },
   join: {
     title: 'Join TRANA',
@@ -40,5 +42,6 @@ export default {
     campId: 'Camp ID: {campId}',
     changeCode: 'Change code',
     confirmChangeCode: 'Are you sure you want to change code? This will clear your session on this device.',
+    unsentBlock: 'Cannot change code while unsent reports or photos exist. Please sync or clear pending items first.',
   },
 };

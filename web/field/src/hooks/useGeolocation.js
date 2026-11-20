@@ -1,5 +1,20 @@
-// hooks/useGeolocation.js
-// Purpose: Device GPS capture hook with accuracy_m for envelope location and volunteer_location events
+// src/hooks/useGeolocation.js
+// Purpose: React hook for GPS position and state
 // Owner: Person B
 
-export const useGeolocation = () => {};
+import { useState, useEffect } from 'react';
+import { getGpsState, getUsableFix, subscribeGps, startGps } from '../lib/gps.js';
+
+export function useGeolocation() {
+  const [gpsData, setGpsData] = useState(() => ({
+    gpsState: getGpsState(),
+    fix: getUsableFix(),
+  }));
+
+  useEffect(() => {
+    startGps();
+    return subscribeGps((data) => setGpsData(data));
+  }, []);
+
+  return gpsData;
+}

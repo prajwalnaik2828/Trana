@@ -1,11 +1,15 @@
 // src/App.jsx
-// Purpose: Mobile-first field app shell, secure context guard, and state-based screen switching
+// Purpose: Mobile-first field app shell, secure context guard, PWA reload banner, and scheduler
 // Owner: Person B
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { registerSW } from 'virtual:pwa-register';
 import Join from './screens/Join.jsx';
 import Home from './screens/Home.jsx';
+import DevPanel from './screens/DevPanel.jsx';
 import { getSession, isStorageAvailable } from './lib/session.js';
+import { startScheduler, stopScheduler } from './sync/scheduler.js';
+import { startGps, stopGps } from './lib/gps.js';
 import { t } from './i18n/index.js';
 
 export default function App() {
@@ -13,7 +17,45 @@ export default function App() {
   const initialSession = getSession();
   const [screen, setScreen] = useState(initialSession ? 'home' : 'join');
   const [session, setSession] = useState(initialSession);
+  const [needRefresh, setNeedRefresh] = useState(false);
+  const [updateFunction, setUpdateFunction] = useState(null);
+  const [hash, setHash] = useState(() => (typeof window !== 'undefined' ? window.location.hash : ''));
   const storageOk = isStorageAvailable();
+
+  // PWA Service Worker Registration with prompt
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const update = registerSW({
+        onNeedRefresh() {
+          setNeedRefresh(true);
+        },
+      });
+      setUpdateFunction(() => update);
+    }
+  }, []);
+
+  // Listen to hash changes for #dev panel
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handleHashChange = () => setHash(window.location.hash);
+    window.addEventListener('hashchange', handleHashChange);
+    return () => window.removeEventListener('hashchange', handleHashChange);
+  }, []);
+
+  // Lifecycle: start scheduler and GPS when session exists
+  useEffect(() => {
+    if (session) {
+      startScheduler();
+      startGps();
+    } else {
+      stopScheduler();
+      stopGps();
+    }
+    return () => {
+      stopScheduler();
+      stopGps();
+    };
+  }, [session]);
 
   // If not a secure context (HTTPS / localhost), show blocking message
   if (!isSecure) {
@@ -38,6 +80,9 @@ export default function App() {
     setScreen('join');
   };
 
+  const isDevAllowed = import.meta.env.MODE === 'stub' || import.meta.env.DEV;
+  const showDevPanel = isDevAllowed && hash === '#dev';
+
   return (
     <div className="min-h-screen bg-gray-50 flex flex-col text-gray-900 pb-[env(safe-area-inset-bottom,16px)]">
       {/* Header */}
@@ -54,6 +99,20 @@ export default function App() {
         </div>
       </header>
 
+      {/* PWA Update Banner */}
+      {needRefresh && (
+        <div className="bg-sky-900 text-white px-4 py-2.5 text-xs flex items-center justify-between">
+          <span>{t('app.updateAvailable')}</span>
+          <button
+            type="button"
+            onClick={() => updateFunction && updateFunction(true)}
+            className="px-2.5 py-1 bg-white text-sky-900 font-bold rounded shadow hover:bg-sky-50 transition"
+          >
+            {t('app.reload')}
+          </button>
+        </div>
+      )}
+
       {/* Warning if localStorage is unavailable */}
       {!storageOk && (
         <div className="bg-amber-100 border-b border-amber-300 text-amber-900 px-4 py-2 text-xs text-center font-medium">
@@ -62,12 +121,15 @@ export default function App() {
       )}
 
       {/* Main Screen Content */}
-      <main className="flex-1 flex flex-col justify-center py-6">
+      <main className="flex-1 flex flex-col justify-center py-6 px-4 max-w-md w-full mx-auto">
         {screen === 'home' && session ? (
           <Home session={session} onChangeCode={handleChangeCode} />
         ) : (
           <Join onJoined={handleJoined} />
         )}
+
+        {/* Dev Panel (Only accessible with #dev hash in stub or dev mode) */}
+        {showDevPanel && <DevPanel />}
       </main>
     </div>
   );

@@ -1,12 +1,15 @@
 // src/screens/Home.jsx
-// Purpose: Authenticated field worker Home screen
+// Purpose: Authenticated field worker Home screen with outbox guard
 // Owner: Person B
 
-import React from 'react';
+import React, { useState } from 'react';
 import { clearSession } from '../lib/session.js';
 import { t } from '../i18n/index.js';
+import { db } from '../db/db.js';
 
 export default function Home({ session, onChangeCode }) {
+  const [guardError, setGuardError] = useState(null);
+
   const getRoleLabel = (role) => {
     if (role === 'camp_lead') return t('home.roleCampLead');
     if (role === 'volunteer') return t('home.roleVolunteer');
@@ -14,9 +17,22 @@ export default function Home({ session, onChangeCode }) {
     return role;
   };
 
-  const handleChangeCode = () => {
-    // Phase 2 will add a guard against clearing while unsent events exist:
-    // TODO(Phase 2): Add guard against clearing while unsent events exist in outbox
+  const handleChangeCode = async () => {
+    setGuardError(null);
+
+    // Guard against clearing session while unsent outbox rows or photos exist
+    try {
+      const outboxCount = await db.outbox.count();
+      const photoCount = await db.photos.count();
+
+      if (outboxCount > 0 || photoCount > 0) {
+        setGuardError(t('home.unsentBlock'));
+        return;
+      }
+    } catch {
+      // In case db is unavailable, proceed with standard confirm
+    }
+
     const confirmed = window.confirm(t('home.confirmChangeCode'));
     if (!confirmed) return;
 
@@ -41,6 +57,12 @@ export default function Home({ session, onChangeCode }) {
         {session?.role === 'camp_lead' && session?.camp_id && (
           <div className="p-3 bg-sky-50 border border-sky-100 rounded-lg text-sm text-sky-950 font-mono">
             {t('home.campId', { campId: session.camp_id })}
+          </div>
+        )}
+
+        {guardError && (
+          <div role="alert" className="p-3 bg-rose-50 border border-rose-200 text-rose-800 text-xs rounded-lg">
+            {guardError}
           </div>
         )}
 
