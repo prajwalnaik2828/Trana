@@ -1,11 +1,12 @@
 // src/App.jsx
-// Purpose: Mobile-first field app shell, secure context guard, PWA reload banner, and scheduler
+// Purpose: Mobile-first field app shell, secure context guard, PWA reload banner, and screen switcher
 // Owner: Person B
 
 import React, { useState, useEffect } from 'react';
 import { registerSW } from 'virtual:pwa-register';
 import Join from './screens/Join.jsx';
 import Home from './screens/Home.jsx';
+import CampReport from './screens/CampReport.jsx';
 import DevPanel from './screens/DevPanel.jsx';
 import { getSession, isStorageAvailable } from './lib/session.js';
 import { startScheduler, stopScheduler } from './sync/scheduler.js';
@@ -122,11 +123,22 @@ export default function App() {
 
       {/* Main Screen Content */}
       <main className="flex-1 flex flex-col justify-center py-6 px-4 max-w-md w-full mx-auto">
-        {screen === 'home' && session ? (
-          <Home session={session} onChangeCode={handleChangeCode} />
-        ) : (
-          <Join onJoined={handleJoined} />
+        {screen === 'home' && session && (
+          <Home
+            session={session}
+            onChangeCode={handleChangeCode}
+            onOpenCampReport={() => setScreen('camp_report')}
+          />
         )}
+
+        {screen === 'camp_report' && session && (
+          <CampReport
+            session={session}
+            onBack={() => setScreen('home')}
+          />
+        )}
+
+        {screen === 'join' && <Join onJoined={handleJoined} />}
 
         {/* Dev Panel (Only accessible with #dev hash in stub or dev mode) */}
         {showDevPanel && <DevPanel />}

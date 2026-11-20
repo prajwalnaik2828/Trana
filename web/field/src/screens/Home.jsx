@@ -1,5 +1,5 @@
 // src/screens/Home.jsx
-// Purpose: Authenticated field worker Home screen with outbox guard
+// Purpose: Authenticated field worker Home screen with camp report entry tile
 // Owner: Person B
 
 import React, { useState } from 'react';
@@ -7,7 +7,7 @@ import { clearSession } from '../lib/session.js';
 import { t } from '../i18n/index.js';
 import { db } from '../db/db.js';
 
-export default function Home({ session, onChangeCode }) {
+export default function Home({ session, onChangeCode, onOpenCampReport }) {
   const [guardError, setGuardError] = useState(null);
 
   const getRoleLabel = (role) => {
@@ -44,6 +44,7 @@ export default function Home({ session, onChangeCode }) {
 
   return (
     <div className="w-full max-w-md mx-auto p-4 flex flex-col gap-6">
+      {/* Worker Identity Card */}
       <div className="bg-white border border-gray-200 rounded-xl p-5 shadow-sm space-y-4">
         <div>
           <h2 className="text-xl font-bold text-gray-900 truncate" title={session?.display_name}>
@@ -57,6 +58,28 @@ export default function Home({ session, onChangeCode }) {
         {session?.role === 'camp_lead' && session?.camp_id && (
           <div className="p-3 bg-sky-50 border border-sky-100 rounded-lg text-sm text-sky-950 font-mono">
             {t('home.campId', { campId: session.camp_id })}
+          </div>
+        )}
+
+        {/* Action Tiles for Camp Lead */}
+        {session?.role === 'camp_lead' && (
+          <div className="pt-2">
+            <button
+              type="button"
+              onClick={onOpenCampReport}
+              className="w-full text-left p-4 rounded-xl bg-gradient-to-r from-sky-700 to-sky-800 text-white shadow-md hover:from-sky-800 hover:to-sky-900 active:scale-[0.99] transition cursor-pointer flex items-center justify-between min-h-[56px]"
+            >
+              <div>
+                <div className="text-base font-bold flex items-center gap-2">
+                  <span aria-hidden="true">📋</span>
+                  <span>{t('home.campReportTile')}</span>
+                </div>
+                <div className="text-xs text-sky-100 mt-0.5">
+                  {t('home.campReportTileDesc')}
+                </div>
+              </div>
+              <span className="text-xl font-bold">→</span>
+            </button>
           </div>
         )}
 
