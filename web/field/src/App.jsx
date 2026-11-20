@@ -7,6 +7,7 @@ import { registerSW } from 'virtual:pwa-register';
 import Join from './screens/Join.jsx';
 import Home from './screens/Home.jsx';
 import CampReport from './screens/CampReport.jsx';
+import Observation from './screens/Observation.jsx';
 import DevPanel from './screens/DevPanel.jsx';
 import { getSession, isStorageAvailable } from './lib/session.js';
 import { startScheduler, stopScheduler } from './sync/scheduler.js';
@@ -128,11 +129,19 @@ export default function App() {
             session={session}
             onChangeCode={handleChangeCode}
             onOpenCampReport={() => setScreen('camp_report')}
+            onOpenObservation={() => setScreen('observation')}
           />
         )}
 
         {screen === 'camp_report' && session && (
           <CampReport
+            session={session}
+            onBack={() => setScreen('home')}
+          />
+        )}
+
+        {screen === 'observation' && session && (
+          <Observation
             session={session}
             onBack={() => setScreen('home')}
           />

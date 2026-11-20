@@ -7,7 +7,7 @@ import { clearSession } from '../lib/session.js';
 import { t } from '../i18n/index.js';
 import { db } from '../db/db.js';
 
-export default function Home({ session, onChangeCode, onOpenCampReport }) {
+export default function Home({ session, onChangeCode, onOpenCampReport, onOpenObservation }) {
   const [guardError, setGuardError] = useState(null);
 
   const getRoleLabel = (role) => {
@@ -61,9 +61,9 @@ export default function Home({ session, onChangeCode, onOpenCampReport }) {
           </div>
         )}
 
-        {/* Action Tiles for Camp Lead */}
-        {session?.role === 'camp_lead' && (
-          <div className="pt-2">
+        {/* Action Tiles */}
+        <div className="pt-2 space-y-3">
+          {session?.role === 'camp_lead' && (
             <button
               type="button"
               onClick={onOpenCampReport}
@@ -80,8 +80,25 @@ export default function Home({ session, onChangeCode, onOpenCampReport }) {
               </div>
               <span className="text-xl font-bold">→</span>
             </button>
-          </div>
-        )}
+          )}
+
+          <button
+            type="button"
+            onClick={onOpenObservation}
+            className="w-full text-left p-4 rounded-xl bg-gradient-to-r from-teal-700 to-teal-800 text-white shadow-md hover:from-teal-800 hover:to-teal-900 active:scale-[0.99] transition cursor-pointer flex items-center justify-between min-h-[56px]"
+          >
+            <div>
+              <div className="text-base font-bold flex items-center gap-2">
+                <span aria-hidden="true">🔍</span>
+                <span>{t('home.observationTile')}</span>
+              </div>
+              <div className="text-xs text-teal-100 mt-0.5">
+                {t('home.observationTileDesc')}
+              </div>
+            </div>
+            <span className="text-xl font-bold">→</span>
+          </button>
+        </div>
 
         {guardError && (
           <div role="alert" className="p-3 bg-rose-50 border border-rose-200 text-rose-800 text-xs rounded-lg">
