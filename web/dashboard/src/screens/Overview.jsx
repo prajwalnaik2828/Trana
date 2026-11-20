@@ -17,6 +17,8 @@ import MapPanel from '../components/MapPanel.jsx';
 import CampPanel from '../components/CampPanel.jsx';
 import { ageText, formatTime } from '../api/client.js';
 import { t } from '../utils/t.js';
+import campsFixture from '../fixtures/camps.sample.json';
+import depotsFixture from '../fixtures/depots.sample.json';
 
 export default function Overview({
   camps = [],
@@ -32,22 +34,31 @@ export default function Overview({
   const [activeRoutePath, setActiveRoutePath] = useState(null);
   const [isEventsCollapsed, setIsEventsCollapsed] = useState(false);
 
+  // Fallback to sample fixtures if camps or depots are empty (e.g. before replay starts)
+  const effectiveCamps = useMemo(() => {
+    return camps && camps.length > 0 ? camps : (campsFixture.camps || []);
+  }, [camps]);
+
+  const effectiveDepots = useMemo(() => {
+    return depots && depots.length > 0 ? depots : (depotsFixture.depots || []);
+  }, [depots]);
+
   // Compute KPI Counts
-  const totalCamps = camps.length || 5;
-  const confirmedCount = camps.filter((c) => c.status === 'confirmed').length || 4;
-  const uncertainCount = camps.filter((c) => c.status === 'uncertain' || c.silent).length || 1;
+  const totalCamps = effectiveCamps.length;
+  const confirmedCount = effectiveCamps.filter((c) => c.status === 'confirmed').length;
+  const uncertainCount = effectiveCamps.filter((c) => c.status === 'uncertain' || c.silent).length;
   const openTasksCount = tasks.filter((t) => t.status !== 'completed').length || 1;
   const pendingPlanCount = 1;
 
   // Sort camps by priority tier: override > high > medium > low
   const sortedCamps = useMemo(() => {
     const tierWeight = { override: 4, high: 3, medium: 2, low: 1 };
-    return [...camps].sort((a, b) => {
+    return [...effectiveCamps].sort((a, b) => {
       const wa = tierWeight[a.priority?.tier?.toLowerCase()] || 1;
       const wb = tierWeight[b.priority?.tier?.toLowerCase()] || 1;
       return wb - wa;
     });
-  }, [camps]);
+  }, [effectiveCamps]);
 
   // Helper for camp summary reason
   const getCampSummary = (camp) => {
@@ -180,8 +191,8 @@ export default function Overview({
           {/* Embedded MapPanel */}
           <div className="w-full h-full relative">
             <MapPanel
-              camps={camps}
-              depots={depots}
+              camps={effectiveCamps}
+              depots={effectiveDepots}
               roadsState={roadsState}
               tasks={tasks}
               events={events}
