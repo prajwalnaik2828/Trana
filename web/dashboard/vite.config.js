@@ -13,6 +13,7 @@ export default defineConfig({
     tailwindcss(),
   ],
   server: {
+    host: true,
     port: 5174,
     strictPort: true,
     fs: {
