@@ -1,0 +1,17 @@
+{
+  "id": "830ff5a0-72c7-53e0-8ab1-fa953098f3d9",
+  "type": "volunteer_location",
+  "subject": "vol-01",
+  "payload": {},
+  "severity": "info",
+  "source": "volunteer",
+  "author_id": "vol-01",
+  "device_time": "2026-11-20T10:04:00Z",
+  "verified_by": null,
+  "schema_version": "1",
+  "location": {
+    "lat": 12.95,
+    "lng": 74.89,
+    "accuracy_m": 25
+  }
+}

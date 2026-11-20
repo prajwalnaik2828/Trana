@@ -1,0 +1,316 @@
+[
+  {
+    "id": "d31843d1-d9f0-5f40-8966-b7b9b503a39f",
+    "type": "site_registered",
+    "subject": "camp-a",
+    "payload": {
+      "kind": "camp",
+      "name": "Camp A",
+      "location": {
+        "lat": 12.915,
+        "lng": 74.856
+      },
+      "capacity": 1200,
+      "access_difficulty": 0.1
+    },
+    "severity": "info",
+    "source": "coordinator",
+    "author_id": "coord-01",
+    "device_time": "2026-11-20T10:00:00Z",
+    "verified_by": null,
+    "schema_version": "1"
+  },
+  {
+    "id": "0343bb6d-009f-504b-971e-ac5dc74a274c",
+    "type": "site_registered",
+    "subject": "camp-b",
+    "payload": {
+      "kind": "camp",
+      "name": "Camp B",
+      "location": {
+        "lat": 12.968,
+        "lng": 74.905
+      },
+      "capacity": 400,
+      "access_difficulty": 0.8
+    },
+    "severity": "info",
+    "source": "coordinator",
+    "author_id": "coord-01",
+    "device_time": "2026-11-20T10:00:00Z",
+    "verified_by": null,
+    "schema_version": "1"
+  },
+  {
+    "id": "e38de059-956a-5e5d-864b-30af4193e9ba",
+    "type": "site_registered",
+    "subject": "camp-c",
+    "payload": {
+      "kind": "camp",
+      "name": "Camp C",
+      "location": {
+        "lat": 12.89,
+        "lng": 74.835
+      },
+      "capacity": 700,
+      "access_difficulty": 0.4
+    },
+    "severity": "info",
+    "source": "coordinator",
+    "author_id": "coord-01",
+    "device_time": "2026-11-20T10:00:00Z",
+    "verified_by": null,
+    "schema_version": "1"
+  },
+  {
+    "id": "9a3f1899-eddf-535d-9143-ef406d509d75",
+    "type": "site_registered",
+    "subject": "camp-d",
+    "payload": {
+      "kind": "camp",
+      "name": "Camp D",
+      "location": {
+        "lat": 12.935,
+        "lng": 74.885
+      },
+      "capacity": 500,
+      "access_difficulty": 0.4
+    },
+    "severity": "info",
+    "source": "coordinator",
+    "author_id": "coord-01",
+    "device_time": "2026-11-20T10:00:00Z",
+    "verified_by": null,
+    "schema_version": "1"
+  },
+  {
+    "id": "7190abe2-b7e5-5b21-9043-d370b802daae",
+    "type": "site_registered",
+    "subject": "camp-e",
+    "payload": {
+      "kind": "camp",
+      "name": "Camp E",
+      "location": {
+        "lat": 12.925,
+        "lng": 74.82
+      },
+      "capacity": 600,
+      "access_difficulty": 0.2
+    },
+    "severity": "info",
+    "source": "coordinator",
+    "author_id": "coord-01",
+    "device_time": "2026-11-20T10:00:00Z",
+    "verified_by": null,
+    "schema_version": "1"
+  },
+  {
+    "id": "a2b77247-15ba-5066-b671-cfcb10c38357",
+    "type": "site_registered",
+    "subject": "depot-1",
+    "payload": {
+      "kind": "depot",
+      "name": "Depot 1",
+      "location": {
+        "lat": 12.905,
+        "lng": 74.845
+      }
+    },
+    "severity": "info",
+    "source": "coordinator",
+    "author_id": "coord-01",
+    "device_time": "2026-11-20T10:00:00Z",
+    "verified_by": null,
+    "schema_version": "1"
+  },
+  {
+    "id": "af989328-586e-5ef2-a7fa-918263e5c892",
+    "type": "site_registered",
+    "subject": "depot-2",
+    "payload": {
+      "kind": "depot",
+      "name": "Depot 2",
+      "location": {
+        "lat": 12.945,
+        "lng": 74.87
+      }
+    },
+    "severity": "info",
+    "source": "coordinator",
+    "author_id": "coord-01",
+    "device_time": "2026-11-20T10:00:00Z",
+    "verified_by": null,
+    "schema_version": "1"
+  },
+  {
+    "id": "21721f92-3715-5913-a5c9-4fcc076074ee",
+    "type": "stock_report",
+    "subject": "depot-1",
+    "payload": {
+      "item": "water",
+      "quantity": 20000,
+      "unit": "person_days"
+    },
+    "severity": "info",
+    "source": "coordinator",
+    "author_id": "coord-01",
+    "device_time": "2026-11-20T10:00:00Z",
+    "verified_by": null,
+    "schema_version": "1"
+  },
+  {
+    "id": "fa0d487f-59e9-5619-9a82-b2cfc483a7d0",
+    "type": "camp_status",
+    "subject": "camp-a",
+    "payload": {
+      "headcount": 1000,
+      "capacity": 1200
+    },
+    "severity": "info",
+    "source": "camp_lead",
+    "author_id": "lead-a1",
+    "device_time": "2026-11-20T10:00:10Z",
+    "verified_by": null,
+    "schema_version": "1"
+  },
+  {
+    "id": "ae4e9c97-b25d-5204-9649-4e2a958f47a1",
+    "type": "camp_status",
+    "subject": "camp-b",
+    "payload": {
+      "headcount": 300,
+      "capacity": 400
+    },
+    "severity": "info",
+    "source": "camp_lead",
+    "author_id": "lead-b1",
+    "device_time": "2026-11-20T10:00:10Z",
+    "verified_by": null,
+    "schema_version": "1"
+  },
+  {
+    "id": "2b1686a0-ec0e-51f2-9bf3-1dc9dc08824b",
+    "type": "camp_status",
+    "subject": "camp-c",
+    "payload": {
+      "headcount": 600,
+      "capacity": 700
+    },
+    "severity": "info",
+    "source": "camp_lead",
+    "author_id": "lead-c1",
+    "device_time": "2026-11-20T10:00:10Z",
+    "verified_by": null,
+    "schema_version": "1"
+  },
+  {
+    "id": "4a049d88-6624-5cd3-ae0c-2a76a5e4f350",
+    "type": "camp_status",
+    "subject": "camp-d",
+    "payload": {
+      "headcount": 450,
+      "capacity": 500
+    },
+    "severity": "info",
+    "source": "camp_lead",
+    "author_id": "lead-d1",
+    "device_time": "2026-11-20T10:00:10Z",
+    "verified_by": null,
+    "schema_version": "1"
+  },
+  {
+    "id": "443e6511-3e81-581f-875c-7ef8a49dad97",
+    "type": "camp_status",
+    "subject": "camp-e",
+    "payload": {
+      "headcount": 500,
+      "capacity": 600
+    },
+    "severity": "info",
+    "source": "camp_lead",
+    "author_id": "lead-e1",
+    "device_time": "2026-11-20T10:00:10Z",
+    "verified_by": null,
+    "schema_version": "1"
+  },
+  {
+    "id": "b4e74be5-cf95-5161-936d-28dc326fef01",
+    "type": "stock_report",
+    "subject": "camp-a",
+    "payload": {
+      "item": "water",
+      "quantity": 2500.0,
+      "unit": "person_days"
+    },
+    "severity": "info",
+    "source": "camp_lead",
+    "author_id": "lead-a1",
+    "device_time": "2026-11-20T10:00:15Z",
+    "verified_by": null,
+    "schema_version": "1"
+  },
+  {
+    "id": "da18012b-80cb-5a09-a440-172e86c67e98",
+    "type": "stock_report",
+    "subject": "camp-b",
+    "payload": {
+      "item": "water",
+      "quantity": 300.0,
+      "unit": "person_days"
+    },
+    "severity": "info",
+    "source": "camp_lead",
+    "author_id": "lead-b1",
+    "device_time": "2026-11-20T10:00:15Z",
+    "verified_by": null,
+    "schema_version": "1"
+  },
+  {
+    "id": "34103335-a706-5c2b-963f-e5fc6b4d5abd",
+    "type": "stock_report",
+    "subject": "camp-c",
+    "payload": {
+      "item": "water",
+      "quantity": 1200.0,
+      "unit": "person_days"
+    },
+    "severity": "info",
+    "source": "camp_lead",
+    "author_id": "lead-c1",
+    "device_time": "2026-11-20T10:00:15Z",
+    "verified_by": null,
+    "schema_version": "1"
+  },
+  {
+    "id": "010a00b8-9d11-5014-a805-a89bb0c8f4cc",
+    "type": "stock_report",
+    "subject": "camp-d",
+    "payload": {
+      "item": "water",
+      "quantity": 675.0,
+      "unit": "person_days"
+    },
+    "severity": "info",
+    "source": "camp_lead",
+    "author_id": "lead-d1",
+    "device_time": "2026-11-20T10:00:15Z",
+    "verified_by": null,
+    "schema_version": "1"
+  },
+  {
+    "id": "246320e6-5358-59cb-ae39-0c3357632b6f",
+    "type": "stock_report",
+    "subject": "camp-e",
+    "payload": {
+      "item": "water",
+      "quantity": 1500.0,
+      "unit": "person_days"
+    },
+    "severity": "info",
+    "source": "camp_lead",
+    "author_id": "lead-e1",
+    "device_time": "2026-11-20T10:00:15Z",
+    "verified_by": null,
+    "schema_version": "1"
+  }
+]

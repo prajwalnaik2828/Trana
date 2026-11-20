@@ -1,0 +1,24 @@
+{
+  "ok": true,
+  "eta": 18,
+  "path": {
+    "type": "LineString",
+    "coordinates": [
+      [
+        74.845,
+        12.905
+      ],
+      [
+        74.86,
+        12.915
+      ],
+      [
+        74.905,
+        12.968
+      ]
+    ]
+  },
+  "warnings": [
+    "Road r1 closure unconfirmed"
+  ]
+}

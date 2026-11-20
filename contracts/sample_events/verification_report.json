@@ -1,0 +1,37 @@
+{
+  "id": "79d8f099-6945-5e92-897c-f4d6abce035f",
+  "type": "verification_report",
+  "subject": "camp-b",
+  "payload": {
+    "task_id": "task-0001",
+    "camp_id": "camp-b",
+    "outcome": "differs",
+    "observed": {
+      "headcount": 310,
+      "vulnerable_counts": {
+        "elderly": 25,
+        "children": 60,
+        "medical": 2
+      },
+      "stock": {
+        "water": 90,
+        "food": 200
+      }
+    },
+    "photo_tags": [
+      "supplies_low"
+    ],
+    "photo_ref": "204da5c0-8c5e-5fc5-b535-321e70d53ae1",
+    "note": "Water almost finished"
+  },
+  "severity": "critical",
+  "source": "volunteer",
+  "author_id": "vol-01",
+  "device_time": "2026-11-20T10:05:30Z",
+  "verified_by": "vol-01",
+  "schema_version": "1",
+  "location": {
+    "lat": 12.967,
+    "lng": 74.904
+  }
+}

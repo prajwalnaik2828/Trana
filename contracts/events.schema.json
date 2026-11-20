@@ -1,0 +1,933 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "trana/contracts/events.schema.json",
+  "title": "TRANA Event (contract v1 draft)",
+  "description": "Every fact in TRANA is an append-only event. Never update or delete events.",
+  "type": "object",
+  "required": [
+    "id",
+    "type",
+    "subject",
+    "payload",
+    "severity",
+    "source",
+    "author_id",
+    "device_time",
+    "schema_version"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+      "description": "UUID v4 made on the device. The idempotency key."
+    },
+    "subject": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "camp, depot, road, sector, plan or volunteer ID, depending on type."
+    },
+    "payload": {
+      "type": "object"
+    },
+    "severity": {
+      "type": "string",
+      "enum": [
+        "info",
+        "warning",
+        "critical"
+      ]
+    },
+    "source": {
+      "type": "string",
+      "enum": [
+        "volunteer",
+        "camp_lead",
+        "citizen",
+        "simulated_sensor",
+        "system",
+        "coordinator"
+      ]
+    },
+    "author_id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "user_id returned by POST /api/join."
+    },
+    "device_time": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$"
+    },
+    "server_time": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$",
+      "description": "Set by the server. Ignored if a client sends it."
+    },
+    "seq": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Set by the server. Monotonic order of arrival. The cursor is the last seq."
+    },
+    "verified_by": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "user_id of the verifier, or null."
+    },
+    "location": {
+      "$ref": "#/definitions/Location"
+    },
+    "schema_version": {
+      "type": "string",
+      "enum": [
+        "1"
+      ]
+    },
+    "type": {
+      "type": "string",
+      "enum": [
+        "site_registered",
+        "camp_status",
+        "stock_report",
+        "shortage_request",
+        "road_status",
+        "water_level",
+        "landslide_risk",
+        "team_dispatch",
+        "task_accepted",
+        "verification_report",
+        "delivery_update",
+        "decision",
+        "volunteer_location"
+      ]
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "site_registered"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "#/definitions/SiteRegisteredPayload"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "camp_status"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "#/definitions/CampStatusPayload"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "stock_report"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "#/definitions/StockReportPayload"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "shortage_request"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "#/definitions/ShortageRequestPayload"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "road_status"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "#/definitions/RoadStatusPayload"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "water_level"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "#/definitions/WaterLevelPayload"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "landslide_risk"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "#/definitions/LandslideRiskPayload"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "team_dispatch"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "#/definitions/TeamDispatchPayload"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "task_accepted"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "#/definitions/TaskAcceptedPayload"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "verification_report"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "#/definitions/VerificationReportPayload"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "delivery_update"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "#/definitions/DeliveryUpdatePayload"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "decision"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "#/definitions/DecisionPayload"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "volunteer_location"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "#/definitions/VolunteerLocationPayload"
+          }
+        },
+        "required": [
+          "location"
+        ]
+      }
+    }
+  ],
+  "definitions": {
+    "Location": {
+      "type": "object",
+      "required": [
+        "lat",
+        "lng"
+      ],
+      "additionalProperties": false,
+      "description": "Position. In GeoJSON arrays the order is [lng, lat]; here named fields are used.",
+      "properties": {
+        "lat": {
+          "type": "number",
+          "minimum": -90,
+          "maximum": 90
+        },
+        "lng": {
+          "type": "number",
+          "minimum": -180,
+          "maximum": 180
+        },
+        "accuracy_m": {
+          "type": "number",
+          "minimum": 0
+        }
+      }
+    },
+    "VulnerableCounts": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "PRIVACY: aggregated counts only. Never store names or individual records.",
+      "properties": {
+        "elderly": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "children": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "medical": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "SiteRegisteredPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "name",
+        "location"
+      ],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "camp",
+            "depot"
+          ]
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "location": {
+          "$ref": "#/definitions/Location"
+        },
+        "capacity": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "access_difficulty": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "0 = easy to reach, 1 = cut off. Required for camps."
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "camp"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "required": [
+              "access_difficulty"
+            ]
+          }
+        }
+      ]
+    },
+    "CampStatusPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "headcount"
+      ],
+      "properties": {
+        "headcount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "capacity": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "vulnerable_counts": {
+          "$ref": "#/definitions/VulnerableCounts"
+        }
+      }
+    },
+    "StockReportPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "item",
+        "quantity",
+        "unit"
+      ],
+      "description": "Units: water and food in person_days, medicine in kits, blankets in pieces.",
+      "properties": {
+        "item": {
+          "type": "string",
+          "enum": [
+            "water",
+            "food",
+            "medicine",
+            "blankets"
+          ]
+        },
+        "quantity": {
+          "type": "number",
+          "minimum": 0
+        },
+        "unit": {
+          "type": "string",
+          "enum": [
+            "person_days",
+            "kits",
+            "pieces"
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "item": {
+                "enum": [
+                  "water",
+                  "food"
+                ]
+              }
+            },
+            "required": [
+              "item"
+            ]
+          },
+          "then": {
+            "properties": {
+              "unit": {
+                "const": "person_days"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "item": {
+                "const": "medicine"
+              }
+            },
+            "required": [
+              "item"
+            ]
+          },
+          "then": {
+            "properties": {
+              "unit": {
+                "const": "kits"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "item": {
+                "const": "blankets"
+              }
+            },
+            "required": [
+              "item"
+            ]
+          },
+          "then": {
+            "properties": {
+              "unit": {
+                "const": "pieces"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "ShortageRequestPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "item",
+        "quantity_needed",
+        "urgency",
+        "medical_flag"
+      ],
+      "description": "quantity_needed uses the unit implied by the item (see StockReportPayload).",
+      "properties": {
+        "item": {
+          "type": "string",
+          "enum": [
+            "water",
+            "food",
+            "medicine",
+            "blankets"
+          ]
+        },
+        "quantity_needed": {
+          "type": "number",
+          "minimum": 0
+        },
+        "urgency": {
+          "type": "string",
+          "enum": [
+            "low",
+            "medium",
+            "high",
+            "critical"
+          ]
+        },
+        "medical_flag": {
+          "type": "boolean"
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 280
+        }
+      }
+    },
+    "RoadStatusPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "road_id",
+        "status"
+      ],
+      "properties": {
+        "road_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "open",
+            "blocked",
+            "flooded",
+            "unknown"
+          ]
+        },
+        "photo_tags": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "enum": [
+              "road_flooded",
+              "road_blocked",
+              "camp_damaged",
+              "supplies_low"
+            ]
+          }
+        },
+        "photo_ref": {
+          "type": "string",
+          "description": "UUID of a photo uploaded with PUT /api/photos/{photo_id}."
+        }
+      }
+    },
+    "WaterLevelPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sector_id",
+        "level"
+      ],
+      "properties": {
+        "sector_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "level": {
+          "type": "string",
+          "enum": [
+            "ankle",
+            "knee",
+            "waist",
+            "chest",
+            "above_chest"
+          ]
+        },
+        "photo_ref": {
+          "type": "string"
+        }
+      }
+    },
+    "LandslideRiskPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sector_id",
+        "risk"
+      ],
+      "properties": {
+        "sector_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "risk": {
+          "type": "string",
+          "enum": [
+            "low",
+            "medium",
+            "high"
+          ]
+        }
+      }
+    },
+    "TeamDispatchPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "team_id",
+        "sector_id",
+        "status"
+      ],
+      "properties": {
+        "team_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sector_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "dispatched",
+            "arrived",
+            "returned"
+          ]
+        }
+      }
+    },
+    "TaskAcceptedPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "task_id"
+      ],
+      "properties": {
+        "task_id": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "ObservedValues": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "headcount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "vulnerable_counts": {
+          "$ref": "#/definitions/VulnerableCounts"
+        },
+        "stock": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "water": {
+              "type": "number",
+              "minimum": 0
+            },
+            "food": {
+              "type": "number",
+              "minimum": 0
+            },
+            "medicine": {
+              "type": "number",
+              "minimum": 0
+            },
+            "blankets": {
+              "type": "number",
+              "minimum": 0
+            }
+          }
+        }
+      }
+    },
+    "VerificationReportPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "task_id",
+        "camp_id",
+        "outcome"
+      ],
+      "description": "outcome 'differs' requires observed. 'unreachable' means the camp stays uncertain.",
+      "properties": {
+        "task_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "camp_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "outcome": {
+          "type": "string",
+          "enum": [
+            "confirmed",
+            "differs",
+            "unreachable"
+          ]
+        },
+        "observed": {
+          "$ref": "#/definitions/ObservedValues"
+        },
+        "photo_tags": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "enum": [
+              "road_flooded",
+              "road_blocked",
+              "camp_damaged",
+              "supplies_low"
+            ]
+          }
+        },
+        "photo_ref": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 280
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "outcome": {
+                "const": "differs"
+              }
+            },
+            "required": [
+              "outcome"
+            ]
+          },
+          "then": {
+            "required": [
+              "observed"
+            ]
+          }
+        }
+      ]
+    },
+    "DeliveryUpdatePayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "allocation_id",
+        "camp_id",
+        "item",
+        "quantity",
+        "status"
+      ],
+      "properties": {
+        "allocation_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "camp_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "item": {
+          "type": "string",
+          "enum": [
+            "water",
+            "food",
+            "medicine",
+            "blankets"
+          ]
+        },
+        "quantity": {
+          "type": "number",
+          "minimum": 0
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "assigned",
+            "in_transit",
+            "delivered"
+          ]
+        }
+      }
+    },
+    "DecisionPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "plan_id",
+        "action",
+        "approved_by"
+      ],
+      "properties": {
+        "plan_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "action": {
+          "type": "string",
+          "enum": [
+            "approved",
+            "rejected"
+          ]
+        },
+        "reasons": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "approved_by": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "VolunteerLocationPayload": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {},
+      "description": "Empty. The position is in the envelope 'location' field (required for this type)."
+    }
+  }
+}

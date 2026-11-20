@@ -1,0 +1,15 @@
+{
+  "id": "18cc9c34-f889-557b-9895-4408881023ce",
+  "type": "landslide_risk",
+  "subject": "sector-3",
+  "payload": {
+    "sector_id": "sector-3",
+    "risk": "medium"
+  },
+  "severity": "warning",
+  "source": "simulated_sensor",
+  "author_id": "sensor-03",
+  "device_time": "2026-11-20T10:01:30Z",
+  "verified_by": null,
+  "schema_version": "1"
+}

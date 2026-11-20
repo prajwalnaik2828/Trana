@@ -1,0 +1,18 @@
+{
+  "id": "220eb226-b9ca-563d-abf2-b6f00ff5f7f1",
+  "type": "delivery_update",
+  "subject": "alloc-0007-2",
+  "payload": {
+    "allocation_id": "alloc-0007-2",
+    "camp_id": "camp-b",
+    "item": "water",
+    "quantity": 300,
+    "status": "assigned"
+  },
+  "severity": "info",
+  "source": "system",
+  "author_id": "system",
+  "device_time": "2026-11-20T10:06:05Z",
+  "verified_by": null,
+  "schema_version": "1"
+}

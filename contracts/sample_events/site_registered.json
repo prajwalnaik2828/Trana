@@ -1,0 +1,21 @@
+{
+  "id": "a07b8038-75f5-5720-8a34-4717cf3c9a53",
+  "type": "site_registered",
+  "subject": "camp-b",
+  "payload": {
+    "kind": "camp",
+    "name": "Camp B",
+    "location": {
+      "lat": 12.968,
+      "lng": 74.905
+    },
+    "capacity": 400,
+    "access_difficulty": 0.8
+  },
+  "severity": "info",
+  "source": "coordinator",
+  "author_id": "coord-01",
+  "device_time": "2026-11-20T10:00:00Z",
+  "verified_by": null,
+  "schema_version": "1"
+}

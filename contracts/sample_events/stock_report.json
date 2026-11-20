@@ -1,0 +1,16 @@
+{
+  "id": "4947ab9c-5ed5-5233-839f-29923433a729",
+  "type": "stock_report",
+  "subject": "camp-b",
+  "payload": {
+    "item": "water",
+    "quantity": 300,
+    "unit": "person_days"
+  },
+  "severity": "info",
+  "source": "camp_lead",
+  "author_id": "lead-b1",
+  "device_time": "2026-11-20T10:00:25Z",
+  "verified_by": null,
+  "schema_version": "1"
+}
