@@ -273,10 +273,25 @@ def test_validation_errors():
     assert res is None
 
 
+def test_simulate_with_real_person_a_engine():
+    """Verify simulate_plan executes cleanly end-to-end with Person A's real engine."""
+    events = load_sample_scenario_events()
+    changes = [{"type": "add_population", "camp_id": "camp-c", "count": 500}]
+    
+    # Do not pass fakes - let simulate_plan resolve Person A's real camp_state and recommend
+    res = simulate_plan(events, changes)
+    
+    assert "plan" in res
+    assert "shortages" in res
+    assert res["plan"]["notes"][0] == "WHAT-IF: simulated, not stored, cannot be approved"
+    assert any("Priority ranks needs" in n for n in res["plan"]["notes"])
+
+
 if __name__ == "__main__":
     test_add_population_increases_need()
     test_events_immutability()
     test_road_status_change()
     test_plan_has_whatif_note_first()
     test_validation_errors()
-    print("test_simulate.py: 5/5 tests passed successfully!")
+    test_simulate_with_real_person_a_engine()
+    print("test_simulate.py: 6/6 tests passed successfully!")

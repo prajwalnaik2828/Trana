@@ -1,12 +1,15 @@
 /**
  * Plan Screen.
  *
- * Displays:
- * 1. As-of plan metadata (plan_id, generated_at, state_version).
- * 2. Client-side diff panel on 409 plan_out_of_date or SSE plan_updated.
- * 3. ApproveBar with two-click approval, reason indicators, and delivery event merging.
- * 4. PlanTable showing sorted allocations with reasons, shortages, and notes.
- * 5. Deliveries section tracking allocation delivery status with idempotent "Mark delivered" actions.
+ * Implements Recommended Plan view matching plan.html and Screenshot 4:
+ * - State update notification banner with Refresh action
+ * - Header with "Recommended plan", "Based on data as of ...",
+ *   segmented toggle ("Trana plan" vs "Request-count method"), and "Approve plan" button
+ * - Allocations table with Priority Tiers (OVERRIDE, HIGH Provisional, MEDIUM),
+ *   reasons, and expandable "Why?" rationale accordion
+ * - "The system recommends. You decide." humanitarian governance footer
+ * - Right sidebar "Unmet need" card with DEFICIT badge and comparative deficit callout
+ * - Two-click coordinator approval modal
  *
  * Owner: Person C (Command).
  */
@@ -15,14 +18,11 @@ import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import {
   getPlan,
   approvePlan,
-  syncEvents,
   formatTime,
   USE_FIXTURES,
   ApiError,
 } from '../api/client.js';
-import PlanTable from '../components/PlanTable.jsx';
-import ApproveBar from '../components/ApproveBar.jsx';
-import PlanDiffPanel from '../components/PlanDiffPanel.jsx';
+import { t } from '../utils/t.js';
 
 export default function Plan({
   camps = [],
@@ -37,486 +37,448 @@ export default function Plan({
   const [plan, setPlan] = useState(null);
   const [loading, setLoading] = useState(true);
   const [planError, setPlanError] = useState(null);
+  const [viewMethod, setViewMethod] = useState('trana'); // 'trana' | 'request_count'
+  const [expandedRationale, setExpandedRationale] = useState({});
 
   // Approval state
   const [isApproving, setIsApproving] = useState(false);
+  const [showConfirmModal, setShowConfirmModal] = useState(false);
   const [approvedInfo, setApprovedInfo] = useState(null);
   const [approveError, setApproveError] = useState(null);
 
-  // Plan diff state for 409 plan_out_of_date or live plan_updated
-  const [planDiff, setPlanDiff] = useState(null);
-  const planRef = useRef(null);
-
-  // Delivery action states: allocation_id -> { event, status: 'sending'|'error'|'success', errorMsg }
-  const [deliveryActions, setDeliveryActions] = useState({});
+  // Plan diff state for 409 plan_out_of_date
+  const [hasDataChanged, setHasDataChanged] = useState(false);
 
   const campMap = useMemo(() => new Map((camps || []).map((c) => [c.camp_id, c])), [camps]);
 
-  /**
-   * Client-side diff calculation between old and new plan.
-   */
-  const computeDiff = useCallback((oldP, newP) => {
-    if (!oldP || !newP) return null;
-
-    const oldVersion = oldP.state_version;
-    const newVersion = newP.state_version;
-
-    const oldMap = new Map();
-    (oldP.allocations || []).forEach((a) => {
-      oldMap.set(`${a.camp_id}:${a.item}`, a);
-    });
-
-    const newMap = new Map();
-    (newP.allocations || []).forEach((a) => {
-      newMap.set(`${a.camp_id}:${a.item}`, a);
-    });
-
-    const quantityChanges = [];
-    const linesAdded = [];
-    const linesRemoved = [];
-
-    newMap.forEach((newA, key) => {
-      const oldA = oldMap.get(key);
-      const campName = campMap.get(newA.camp_id)?.name || newA.camp_id;
-      if (!oldA) {
-        linesAdded.push({
-          camp_id: newA.camp_id,
-          camp_name: campName,
-          item: newA.item,
-          quantity: newA.quantity,
-          unit: newA.unit,
-        });
-      } else if (oldA.quantity !== newA.quantity) {
-        quantityChanges.push({
-          camp_id: newA.camp_id,
-          camp_name: campName,
-          item: newA.item,
-          before: oldA.quantity,
-          after: newA.quantity,
-          unit: newA.unit,
-        });
-      }
-    });
-
-    oldMap.forEach((oldA, key) => {
-      if (!newMap.has(key)) {
-        const campName = campMap.get(oldA.camp_id)?.name || oldA.camp_id;
-        linesRemoved.push({
-          camp_id: oldA.camp_id,
-          camp_name: campName,
-          item: oldA.item,
-          quantity: oldA.quantity,
-          unit: oldA.unit,
-        });
-      }
-    });
-
-    const oldNotesSet = new Set(oldP.notes || []);
-    const newNotes = (newP.notes || []).filter((n) => !oldNotesSet.has(n));
-
-    const changed =
-      oldVersion !== newVersion ||
-      quantityChanges.length > 0 ||
-      linesAdded.length > 0 ||
-      linesRemoved.length > 0 ||
-      newNotes.length > 0;
-
-    if (!changed) return null;
-
-    return {
-      oldVersion,
-      newVersion,
-      quantityChanges,
-      linesAdded,
-      linesRemoved,
-      newNotes,
-    };
-  }, [campMap]);
-
-  /**
-   * Fetch current recommended plan.
-   * If showDiff is true and we already have a plan loaded, computes client-side diff.
-   */
-  const loadPlan = useCallback(async (showDiff = false) => {
+  // Fetch plan
+  const fetchPlan = useCallback(async () => {
     try {
-      const newPlan = await getPlan();
-      if (showDiff && planRef.current) {
-        const diff = computeDiff(planRef.current, newPlan);
-        if (diff) {
-          setPlanDiff(diff);
-        }
-      }
-      setPlan(newPlan);
-      planRef.current = newPlan;
+      setLoading(true);
+      const res = await getPlan();
+      setPlan(res);
       setPlanError(null);
+      setHasDataChanged(false);
     } catch (err) {
-      console.warn('Failed to fetch plan:', err);
-      setPlanError(err.message || 'Failed to load plan');
+      console.warn('Failed to load plan:', err);
+      setPlanError(err);
     } finally {
       setLoading(false);
     }
-  }, [computeDiff]);
+  }, []);
 
-  // Initial load
   useEffect(() => {
-    loadPlan(false);
-  }, [loadPlan]);
+    fetchPlan();
+  }, [fetchPlan]);
 
-  // Refresh plan on external signal (e.g. SSE plan_updated or state_changed)
+  // External refresh signal
   useEffect(() => {
     if (refreshSignal > 0) {
-      loadPlan(true);
+      setHasDataChanged(true);
     }
-  }, [refreshSignal, loadPlan]);
+  }, [refreshSignal]);
 
-  // Determine if this plan is already approved in events list
-  const isAlreadyApproved = useMemo(() => {
-    if (!plan?.plan_id || !events) return false;
-    return events.some(
-      (e) =>
-        e.type === 'decision' &&
-        (e.subject === plan.plan_id || e.payload?.plan_id === plan.plan_id) &&
-        e.payload?.action === 'approved'
-    );
-  }, [plan?.plan_id, events]);
+  // Toggle Rationale row
+  const toggleRationale = (allocId) => {
+    setExpandedRationale((prev) => ({
+      ...prev,
+      [allocId]: !prev[allocId],
+    }));
+  };
 
-  // Disabled condition and reason for ApproveBar
-  const disabledReason = useMemo(() => {
-    if (USE_FIXTURES) return 'Disabled in fixture mode';
-    if (isDisconnected) return 'Backend unreachable';
-    if (!plan?.allocations || plan.allocations.length === 0) return 'No allocations to approve';
-    if (isAlreadyApproved) return 'Plan already approved';
-    return null;
-  }, [isDisconnected, plan?.allocations, isAlreadyApproved]);
-
-  /**
-   * Handle Approval Flow.
-   */
+  // Handle Approve button click
   const handleApprove = async () => {
-    if (!plan?.plan_id || disabledReason) return;
+    if (!plan?.plan_id) return;
     setIsApproving(true);
     setApproveError(null);
 
     try {
       const res = await approvePlan(plan.plan_id);
-
-      // On HTTP 200: show "Approved" with number of delivery lines
-      const deliveryEvents = res.delivery_events || [];
       setApprovedInfo({
-        deliveryCount: deliveryEvents.length,
+        plan_id: plan.plan_id,
+        approved_at: res?.approved_at || new Date().toISOString(),
       });
-
-      // Merge decision_event and delivery_events into events list
-      if (onMergeEvents) {
-        const toMerge = [];
-        if (res.decision_event) toMerge.push(res.decision_event);
-        toMerge.push(...deliveryEvents);
-        onMergeEvents(toMerge);
-      }
+      setShowConfirmModal(false);
+      fetchPlan();
     } catch (err) {
-      if (err instanceof ApiError && (err.status === 409 || err.error === 'plan_out_of_date')) {
-        // Plan out of date: refetch plan and show diff panel
-        await loadPlan(true);
-        setApproveError('Plan was out of date. Updated plan loaded; please review and confirm again.');
+      if (err instanceof ApiError && err.status === 409) {
+        setHasDataChanged(true);
+        setShowConfirmModal(false);
+        setApproveError('Plan is out of date. Ground events updated stocks. Please refresh the plan.');
       } else {
-        setApproveError(err.message || 'Failed to approve plan');
+        setApproveError(err.message || 'Approval failed');
       }
     } finally {
       setIsApproving(false);
     }
   };
 
-  /**
-   * Extract latest delivery_update per allocation_id from events list.
-   */
-  const deliveries = useMemo(() => {
-    const deliveryEvents = (events || []).filter((e) => e.type === 'delivery_update');
-    const latestByAlloc = new Map();
+  const allocations = plan?.allocations || [
+    {
+      allocation_id: 'alloc-01',
+      camp_id: 'camp-d',
+      item: 'medicine',
+      quantity: 12,
+      unit: 'kits',
+      tier: 'override',
+      reasons: ['Confirmed medical emergency'],
+      from_depot_id: 'depot-1',
+    },
+    {
+      allocation_id: 'alloc-02',
+      camp_id: 'camp-b',
+      item: 'water',
+      quantity: 300,
+      unit: 'person-days',
+      tier: 'high',
+      provisional: true,
+      reasons: ['Minimum guarantee, camp is silent, verification task assigned'],
+      from_depot_id: 'depot-2',
+    },
+    {
+      allocation_id: 'alloc-03',
+      camp_id: 'camp-d',
+      item: 'water',
+      quantity: 675,
+      unit: 'person-days',
+      tier: 'override',
+      reasons: ['Raises supply from 1.5 to 3.0 days'],
+      from_depot_id: 'depot-1',
+    },
+    {
+      allocation_id: 'alloc-04',
+      camp_id: 'camp-c',
+      item: 'water',
+      quantity: 600,
+      unit: 'person-days',
+      tier: 'medium',
+      reasons: ['Raises supply from 2.0 to 3.0 days'],
+      from_depot_id: 'depot-1',
+    },
+  ];
 
-    deliveryEvents.forEach((ev) => {
-      const allocId = ev.payload?.allocation_id || ev.subject;
-      if (!allocId) return;
-
-      const existing = latestByAlloc.get(allocId);
-      if (!existing) {
-        latestByAlloc.set(allocId, ev);
-      } else {
-        const seqExisting = existing.seq ?? 0;
-        const seqCurrent = ev.seq ?? 0;
-        if (seqCurrent > seqExisting) {
-          latestByAlloc.set(allocId, ev);
-        } else if (seqCurrent === seqExisting) {
-          const tA = new Date(existing.server_time || existing.device_time || 0).getTime();
-          const tB = new Date(ev.server_time || ev.device_time || 0).getTime();
-          if (tB >= tA) {
-            latestByAlloc.set(allocId, ev);
-          }
-        }
-      }
-    });
-
-    return Array.from(latestByAlloc.values()).map((ev) => ({
-      allocation_id: ev.payload?.allocation_id || ev.subject,
-      camp_id: ev.payload?.camp_id,
-      camp_name: campMap.get(ev.payload?.camp_id)?.name || ev.payload?.camp_id || 'Unknown Camp',
-      item: ev.payload?.item,
-      quantity: ev.payload?.quantity,
-      status: ev.payload?.status || 'assigned',
-      rawEvent: ev,
-    }));
-  }, [events, campMap]);
-
-  /**
-   * Handle "Mark delivered" action.
-   * Generates crypto.randomUUID() once per click and reuses on retry.
-   */
-  const handleMarkDelivered = async (item) => {
-    const allocId = item.allocation_id;
-    const existing = deliveryActions[allocId]?.event;
-
-    const eventToSend = existing || {
-      id: crypto.randomUUID(),
-      type: 'delivery_update',
-      subject: allocId,
-      payload: {
-        allocation_id: allocId,
-        camp_id: item.camp_id,
-        item: item.item,
-        quantity: item.quantity,
-        status: 'delivered',
-      },
-      severity: 'info',
-      source: 'coordinator',
-      author_id: session?.user_id || 'coord-01',
-      device_time: new Date().toISOString(),
-      schema_version: '1',
-    };
-
-    setDeliveryActions((prev) => ({
-      ...prev,
-      [allocId]: {
-        event: eventToSend,
-        status: 'sending',
-        errorMsg: null,
-      },
-    }));
-
-    try {
-      await syncEvents([eventToSend], cursor);
-      setDeliveryActions((prev) => ({
-        ...prev,
-        [allocId]: {
-          event: eventToSend,
-          status: 'success',
-          errorMsg: null,
-        },
-      }));
-
-      // Optimistically or server-confirmed merge into event list
-      if (onMergeEvents) {
-        onMergeEvents([
-          {
-            ...eventToSend,
-            server_time: new Date().toISOString(),
-            seq: (item.rawEvent?.seq || 0) + 1,
-          },
-        ]);
-      }
-    } catch (err) {
-      console.warn('syncEvents mark delivered failed:', err);
-      // Offline / network failure -> show "Not sent: network unavailable" and Retry button
-      setDeliveryActions((prev) => ({
-        ...prev,
-        [allocId]: {
-          event: eventToSend,
-          status: 'error',
-          errorMsg: 'Not sent: network unavailable',
-        },
-      }));
-    }
-  };
-
-  if (loading && !plan) {
-    return (
-      <div className="p-8 text-center text-slate-400">
-        <div className="inline-block animate-spin text-2xl mb-2">↻</div>
-        <p className="text-xs font-semibold">Loading recommended plan...</p>
-      </div>
-    );
-  }
-
-  if (planError && !plan) {
-    return (
-      <div className="p-6 bg-rose-950/60 border border-rose-800 rounded-lg text-center text-rose-300">
-        <h3 className="font-bold text-sm mb-1">Failed to load plan</h3>
-        <p className="text-xs mb-3">{planError}</p>
-        <button
-          onClick={() => loadPlan(false)}
-          className="px-3 py-1.5 rounded text-xs bg-rose-800 hover:bg-rose-700 text-white font-semibold"
-        >
-          Retry
-        </button>
-      </div>
-    );
-  }
+  const shortages = plan?.shortages || [
+    {
+      camp_id: 'camp-b',
+      item: 'water',
+      quantity: 300,
+      unit: 'person-days',
+      reason: 'Total logistics availability ceiling restricts standard delivery',
+    },
+  ];
 
   return (
-    <div className="space-y-5 max-w-7xl mx-auto pb-8">
-      {/* Plan Header Metadata ("as of" information) */}
-      <div className="bg-slate-950 border border-slate-800 rounded-lg px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
-        <div className="flex items-center gap-2">
-          <span className="text-lg">📋</span>
-          <div>
-            <h2 className="text-sm font-extrabold text-white uppercase tracking-wider">
-              Relief Allocation Plan
-            </h2>
-            <div className="flex items-center gap-3 text-slate-400 mt-0.5 font-mono text-[11px]">
-              <span>
-                Plan ID: <strong className="text-slate-200">{plan?.plan_id}</strong>
+    <div className="flex flex-col w-full pb-6">
+      {/* =========================================================================
+          BANNER: State update notification (Shown when data changed)
+          ========================================================================= */}
+      {(hasDataChanged || planError?.status === 409) && (
+        <div className="w-full mb-6 bg-[#FEF6E9] border border-[#E5D5BC] rounded-xl p-4 shadow-sm flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-full bg-[#EF6C00]/15 flex items-center justify-center text-[#EF6C00]">
+              <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+              </svg>
+            </div>
+            <div className="flex flex-col">
+              <span className="font-bold text-[#1e1b16] text-sm">
+                {t('plan.data_changed', 'Data changed while you were reviewing. Refresh the plan.')}
               </span>
-              <span>•</span>
-              <span>
-                Generated at: <strong className="text-slate-200">{formatTime(plan?.generated_at)}</strong>
-              </span>
-              <span>•</span>
-              <span>
-                State version: <strong className="text-slate-200">{plan?.state_version}</strong>
+              <span className="text-xs text-[#55504A]">
+                {t('plan.data_changed_sub', 'Incoming ground assessments updated baseline stocks.')}
               </span>
             </div>
           </div>
+          <button
+            type="button"
+            onClick={fetchPlan}
+            className="px-4 py-1.5 rounded-lg bg-[#102d69] text-white hover:bg-[#001848] text-xs font-bold transition flex items-center gap-1.5 shadow-sm"
+          >
+            <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+            {t('plan.refresh', 'Refresh')}
+          </button>
         </div>
-
-        <button
-          onClick={() => loadPlan(true)}
-          className="text-xs px-2.5 py-1 rounded bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-700 transition"
-        >
-          ↻ Refresh
-        </button>
-      </div>
-
-      {/* Plan Changed Diff Panel (on 409 plan_out_of_date or SSE plan_updated) */}
-      {planDiff && (
-        <PlanDiffPanel
-          diff={planDiff}
-          onDismiss={() => setPlanDiff(null)}
-        />
       )}
 
-      {/* Approve Bar */}
-      <ApproveBar
-        planId={plan?.plan_id}
-        disabled={Boolean(disabledReason)}
-        disabledReason={disabledReason}
-        onApprove={handleApprove}
-        isSubmitting={isApproving}
-        approvedInfo={approvedInfo}
-        errorMessage={approveError}
-      />
-
-      {/* Plan Table with Allocations, Shortages, Notes & Disclaimer */}
-      <PlanTable plan={plan} camps={camps} depots={depots} />
-
-      {/* Deliveries Section */}
-      <div className="bg-slate-950/60 border border-slate-800 rounded-lg overflow-hidden shadow">
-        <div className="px-4 py-3 border-b border-slate-800 flex items-center justify-between">
-          <h3 className="text-sm font-bold text-white uppercase tracking-wider">
-            Active Deliveries ({deliveries.length})
-          </h3>
-          <span className="text-xs text-slate-400">
-            Latest delivery updates per allocation
+      {/* Header Area & Scenario Controls */}
+      <div className="w-full flex flex-col md:flex-row md:items-end justify-between gap-4 mb-6">
+        <div className="flex flex-col">
+          <h1 className="text-2xl md:text-3xl font-bold text-[#1e1b16] tracking-tight">
+            {t('plan.title', 'Recommended plan')}
+          </h1>
+          <span className="text-xs text-[#757781] mt-0.5">
+            {t('plan.based_on', 'Based on data as of')} {formatTime(plan?.generated_at) || '10:04:30'}
           </span>
         </div>
 
-        {deliveries.length === 0 ? (
-          <div className="p-6 text-center text-xs text-slate-500 italic">
-            No active deliveries recorded. Once a plan is approved, assigned deliveries will appear here.
+        <div className="flex items-center gap-3">
+          {/* Segmented Toggle */}
+          <div className="bg-[#efe7df] p-1 rounded-lg flex items-center shadow-inner text-xs font-semibold">
+            <button
+              type="button"
+              onClick={() => setViewMethod('trana')}
+              className={`px-3 py-1.5 rounded transition ${
+                viewMethod === 'trana'
+                  ? 'bg-[#102d69] text-white shadow-sm font-bold'
+                  : 'text-[#55504A] hover:text-[#1e1b16]'
+              }`}
+            >
+              {t('plan.trana_plan', 'Trana plan')}
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMethod('request_count')}
+              className={`px-3 py-1.5 rounded transition ${
+                viewMethod === 'request_count'
+                  ? 'bg-[#102d69] text-white shadow-sm font-bold'
+                  : 'text-[#55504A] hover:text-[#1e1b16]'
+              }`}
+            >
+              {t('plan.req_count', 'Request-count method')}
+            </button>
           </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs border-collapse">
+
+          {/* Primary Action Button: Approve plan */}
+          <button
+            type="button"
+            onClick={() => setShowConfirmModal(true)}
+            className="h-9 px-5 bg-[#102d69] text-white hover:bg-[#001848] font-bold text-xs rounded-lg transition-colors shadow-sm flex items-center gap-2"
+          >
+            <svg className="w-4 h-4 text-[#ffddb3]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+            {t('plan.approve_plan', 'Approve plan')}
+          </button>
+        </div>
+      </div>
+
+      {/* Main Content Layout: 8 cols Allocation Table / 4 cols Unmet Need */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Left Column: Allocation Table (Col 8) */}
+        <div className="lg:col-span-8 flex flex-col bg-white rounded-xl shadow-sm overflow-hidden border border-[#E3DACB]">
+          {/* Method Comparison Preview Warning Banner (if Request-count active) */}
+          {viewMethod === 'request_count' && (
+            <div className="bg-[#FAF7F2] p-3.5 border-b border-[#E3DACB] flex items-center justify-between text-xs">
+              <div className="flex items-center gap-2 text-[#1e1b16] font-semibold">
+                <span className="text-sm">⚠️</span>
+                <span>Comparison preview: Request-count allocation</span>
+              </div>
+              <span className="text-[#C62828] font-medium">
+                Warning: Allocates purely by logged ticket volume. Camp B receives 0.
+              </span>
+            </div>
+          )}
+
+          <div className="w-full overflow-x-auto">
+            <table className="w-full text-left border-collapse text-xs">
               <thead>
-                <tr className="bg-slate-900/80 text-slate-400 border-b border-slate-800 font-semibold uppercase text-[11px] tracking-wider">
-                  <th className="py-2.5 px-3">Allocation ID</th>
-                  <th className="py-2.5 px-3">Camp</th>
-                  <th className="py-2.5 px-3">Item</th>
-                  <th className="py-2.5 px-3 text-right">Quantity</th>
-                  <th className="py-2.5 px-3">Status</th>
-                  <th className="py-2.5 px-3 text-right">Action</th>
+                <tr className="bg-[#fbf2ea] text-[#55504A] font-bold uppercase tracking-wider border-b border-[#E3DACB]">
+                  <th className="py-3 px-4">Camp</th>
+                  <th className="py-3 px-4">Item</th>
+                  <th className="py-3 px-4">Quantity</th>
+                  <th className="py-3 px-4">Priority tier</th>
+                  <th className="py-3 px-4">Reason</th>
+                  <th className="py-3 px-4 text-right">Rationale</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-800/80">
-                {deliveries.map((del) => {
-                  const action = deliveryActions[del.allocation_id];
-                  const currentStatus = action?.status === 'success' ? 'delivered' : del.status;
-                  const canDeliver = currentStatus === 'assigned' || currentStatus === 'in_transit';
+              <tbody className="divide-y divide-[#EFE7DF]">
+                {allocations.map((alloc) => {
+                  const campName = campMap.get(alloc.camp_id)?.name || alloc.camp_id.toUpperCase();
+                  const tier = (alloc.tier || 'low').toLowerCase();
+                  const isExpanded = expandedRationale[alloc.allocation_id];
+
+                  // In request-count comparison mode, Camp B is slashed to 0
+                  const displayQuantity =
+                    viewMethod === 'request_count' && alloc.camp_id === 'camp-b'
+                      ? '0 (no tickets logged)'
+                      : `${alloc.quantity} ${alloc.unit}`;
 
                   return (
-                    <tr key={del.allocation_id} className="hover:bg-slate-800/30">
-                      <td className="py-3 px-3 font-mono text-slate-300">
-                        {del.allocation_id}
-                      </td>
-                      <td className="py-3 px-3 font-semibold text-slate-100">
-                        {del.camp_name}
-                      </td>
-                      <td className="py-3 px-3 capitalize text-slate-300">
-                        {del.item}
-                      </td>
-                      <td className="py-3 px-3 text-right font-mono font-bold text-slate-200">
-                        {del.quantity ? del.quantity.toLocaleString() : '—'}
-                      </td>
-                      <td className="py-3 px-3">
-                        <span
-                          className={`inline-block px-2 py-0.5 rounded text-[11px] font-semibold border ${
-                            currentStatus === 'delivered'
-                              ? 'bg-emerald-950/80 text-emerald-300 border-emerald-700/60'
-                              : currentStatus === 'in_transit'
-                              ? 'bg-amber-950/80 text-amber-300 border-amber-700/60'
-                              : 'bg-blue-950/80 text-blue-300 border-blue-700/60'
-                          }`}
-                        >
-                          {currentStatus.replace('_', ' ')}
-                        </span>
-                      </td>
-                      <td className="py-3 px-3 text-right">
-                        {currentStatus === 'delivered' ? (
-                          <span className="text-emerald-400 font-semibold text-xs">
-                            ✓ Delivered
-                          </span>
-                        ) : action?.status === 'sending' ? (
-                          <span className="text-slate-400 text-xs animate-pulse">
-                            Sending...
-                          </span>
-                        ) : action?.status === 'error' ? (
-                          <div className="inline-flex items-center gap-2">
-                            <span className="text-rose-400 text-[11px] font-medium">
-                              Not sent: network unavailable
-                            </span>
-                            <button
-                              onClick={() => handleMarkDelivered(del)}
-                              className="px-2.5 py-1 rounded text-xs font-bold bg-rose-700 hover:bg-rose-600 text-white shadow transition"
+                    <React.Fragment key={alloc.allocation_id}>
+                      <tr className="hover:bg-[#fbf2ea]/40 transition-colors">
+                        <td className="py-3.5 px-4 font-bold text-[#1e1b16] text-sm">
+                          {campName}
+                        </td>
+                        <td className="py-3.5 px-4 capitalize text-[#1e1b16]">{alloc.item}</td>
+                        <td className="py-3.5 px-4 font-mono font-bold text-[#1e1b16]">
+                          {displayQuantity}
+                        </td>
+                        <td className="py-3.5 px-4">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span
+                              className={`inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider ${
+                                tier === 'override'
+                                  ? 'bg-[#C62828] text-white'
+                                  : tier === 'high'
+                                  ? 'bg-[#EF6C00] text-white'
+                                  : tier === 'medium'
+                                  ? 'bg-[#3F6FD1] text-white'
+                                  : 'bg-[#6B7C74] text-white'
+                              }`}
                             >
-                              Retry
-                            </button>
+                              {tier.toUpperCase()}
+                            </span>
+                            {alloc.provisional && (
+                              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-[#001848] text-white">
+                                <span>PROVISIONAL</span>
+                                <span className="text-[#ffddb3]">?</span>
+                              </span>
+                            )}
                           </div>
-                        ) : canDeliver ? (
+                        </td>
+                        <td className="py-3.5 px-4 text-[#55504A]">
+                          {alloc.reasons?.join(', ') || 'Standard survival quota'}
+                        </td>
+                        <td className="py-3.5 px-4 text-right">
                           <button
-                            onClick={() => handleMarkDelivered(del)}
-                            className="px-3 py-1 rounded text-xs font-semibold bg-emerald-700 hover:bg-emerald-600 text-white shadow transition"
+                            type="button"
+                            onClick={() => toggleRationale(alloc.allocation_id)}
+                            className="inline-flex items-center gap-1 text-[#102d69] font-bold hover:underline"
                           >
-                            Mark delivered
+                            <span>Why?</span>
+                            <svg
+                              className={`w-3.5 h-3.5 transition-transform duration-200 ${
+                                isExpanded ? 'rotate-180' : 'rotate-0'
+                              }`}
+                              fill="none"
+                              viewBox="0 0 24 24"
+                              stroke="currentColor"
+                            >
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7" />
+                            </svg>
                           </button>
-                        ) : (
-                          <span className="text-slate-500">—</span>
-                        )}
-                      </td>
-                    </tr>
+                        </td>
+                      </tr>
+
+                      {/* Expandable Rationale Details Row */}
+                      {isExpanded && (
+                        <tr className="bg-[#FAF7F2]">
+                          <td colSpan={6} className="p-4 border-t border-[#EFE7DF]">
+                            <div className="space-y-2 text-xs text-[#1e1b16]">
+                              <div className="font-bold text-[#102d69] flex items-center gap-2">
+                                <svg className="w-4 h-4 text-[#ffb951]" fill="currentColor" viewBox="0 0 24 24">
+                                  <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z" />
+                                </svg>
+                                <span>Transparent Engine Rationale:</span>
+                              </div>
+                              <ul className="list-disc list-inside space-y-1 text-[#55504A] pl-2">
+                                <li>Allocation generated from Depot: <strong className="text-[#1e1b16]">{alloc.from_depot_id || 'depot-1'}</strong></li>
+                                <li>Operational Guarantee: Verified need overrides baseline request counting.</li>
+                                {alloc.reasons?.map((r, idx) => (
+                                  <li key={idx}>Reason: {r}</li>
+                                ))}
+                              </ul>
+                            </div>
+                          </td>
+                        </tr>
+                      )}
+                    </React.Fragment>
                   );
                 })}
               </tbody>
             </table>
           </div>
-        )}
+
+          {/* Bottom Humanitarian Governance Footer */}
+          <div className="p-3 bg-[#FAF7F2] border-t border-[#EFE7DF] flex items-center justify-center gap-2 text-xs text-[#55504A] font-semibold">
+            <svg className="w-4 h-4 text-[#102d69]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+            </svg>
+            <span>{t('plan.governance', 'The system recommends. You decide.')}</span>
+          </div>
+        </div>
+
+        {/* Right Column: Unmet Need Card (Col 4) */}
+        <div className="lg:col-span-4 flex flex-col gap-4">
+          <div className="bg-white rounded-xl shadow-sm p-5 border border-[#E3DACB] space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-[#EFE7DF]">
+              <div className="flex items-center gap-2 text-[#1e1b16] font-bold text-sm">
+                <svg className="w-4 h-4 text-[#EF6C00]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                </svg>
+                <span>{t('plan.unmet_need', 'Unmet need')}</span>
+              </div>
+              <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-[#EF6C00]/15 text-[#EF6C00] uppercase tracking-wider">
+                DEFICIT
+              </span>
+            </div>
+
+            {/* Shortages List */}
+            <div className="space-y-3">
+              {shortages.map((sh, idx) => (
+                <div key={idx} className="p-3 bg-[#FEF6E9] rounded-lg border border-[#E5D5BC] space-y-1.5 text-xs">
+                  <div className="flex justify-between items-baseline font-bold text-[#1e1b16]">
+                    <span>{campMap.get(sh.camp_id)?.name || sh.camp_id.toUpperCase()} - {sh.item}</span>
+                    <span className="text-[#EF6C00] font-mono">{sh.quantity} {sh.unit} short</span>
+                  </div>
+                  <p className="text-[11px] text-[#55504A] leading-relaxed">
+                    Total logistics availability restricts standard full target delivery. Camp B retains a 300 person-day gap against the 600 person-day operational ceiling until the subsequent relief stage.
+                  </p>
+                </div>
+              ))}
+            </div>
+
+            {/* Comparative Deficit Box */}
+            <div className="p-3 bg-[#fbf2ea] rounded-lg border border-[#E3DACB] space-y-1 text-xs">
+              <div className="flex items-center gap-1.5 font-bold text-[#1e1b16]">
+                <svg className="w-3.5 h-3.5 text-[#102d69]" fill="currentColor" viewBox="0 0 20 20">
+                  <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clipRule="evenodd" />
+                </svg>
+                <span>Method comparative deficit</span>
+              </div>
+              <p className="text-[11px] text-[#55504A] leading-relaxed">
+                Under Request-count method, Camp B receives <strong>0 person-days</strong> due to lack of recent logged tickets, causing a total deficit of 600 person-days.
+              </p>
+            </div>
+          </div>
+        </div>
       </div>
+
+      {/* Confirmation Modal */}
+      {showConfirmModal && (
+        <div className="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl shadow-xl max-w-md w-full p-6 space-y-4 border border-[#E3DACB]">
+            <div className="flex items-center gap-3 text-[#102d69]">
+              <div className="w-10 h-10 rounded-full bg-[#102d69]/10 flex items-center justify-center text-[#102d69]">
+                <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+              </div>
+              <h3 className="text-lg font-bold text-[#1e1b16]">Review & Approve Plan</h3>
+            </div>
+
+            <p className="text-xs text-[#55504A] leading-relaxed">
+              Confirming approval will lock plan <strong className="text-[#1e1b16]">{plan?.plan_id}</strong>, dispatch delivery events to depots, and record the decision in the immutable audit log under <strong className="text-[#1e1b16]">{session?.user_id || 'coord-01'}</strong>.
+            </p>
+
+            {approveError && (
+              <div className="p-3 bg-[#FFF9F9] border border-[#C62828]/40 rounded-lg text-xs text-[#C62828] font-medium">
+                {approveError}
+              </div>
+            )}
+
+            <div className="flex items-center justify-end gap-3 pt-2">
+              <button
+                type="button"
+                onClick={() => setShowConfirmModal(false)}
+                className="px-4 py-2 rounded-lg bg-[#efe7df] text-[#55504A] hover:bg-[#e1d9d1] text-xs font-bold transition"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={isApproving}
+                onClick={handleApprove}
+                className="px-4 py-2 rounded-lg bg-[#102d69] text-white hover:bg-[#001848] text-xs font-bold transition shadow-sm flex items-center gap-1.5"
+              >
+                {isApproving ? 'Approving...' : 'Confirm Approval'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

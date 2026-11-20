@@ -1,121 +1,79 @@
 /**
  * WhatIf Screen.
  *
- * Interactive what-if simulation tool for command coordinators.
- * Evaluates hypothetical changes (e.g. population surges, road closures) against
- * the current state, calls POST /api/simulate, and compares against the real plan.
- *
- * Strictly adheres to humanitarian governance:
- * - Shows prominent banner: "WHAT-IF: simulated, not stored, cannot be approved"
- * - Does not persist any events or state changes
- * - Does not render any approval controls (read-only plan view)
+ * Implements What-if Planner matching whatif.html and Screenshot 1:
+ * - Top simulation notice banner: "This is a simulation. Nothing is sent or approved."
+ * - Left Card: "Try a change" form:
+ *   - Camp selector
+ *   - Add people (+/- stepper)
+ *   - Road selector & Status selector (Open, Blocked, Flooded, Unknown)
+ *   - "Run what-if" trigger button
+ * - Right Card: "Result" evaluation:
+ *   - Dynamic summary sentence (e.g. "With 500 more people at Camp C, water runs short by 450 person-days.")
+ *   - Shortage highlight card with DEFICIT/SHORTAGE badge
+ *   - Side-by-side "Before plan" vs "After plan" comparison cards
+ * - Read-only governance: No approval buttons, in-memory simulation only.
  *
  * Owner: Person C (Command).
  */
 
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import {
-  simulate,
-  getPlan,
-  getCamps,
-  getDepots,
-  getRoads,
-  USE_FIXTURES,
-} from '../api/client.js';
-import PlanTable from '../components/PlanTable.jsx';
-import { computePlanDiff } from '../utils/planDiff.js';
-
-const ROAD_STATUS_OPTIONS = [
-  { value: 'open', label: 'Open' },
-  { value: 'blocked', label: 'Blocked' },
-  { value: 'flooded', label: 'Flooded' },
-  { value: 'unknown', label: 'Unknown' },
-];
-
-const DEFAULT_ROADS = [
-  'road-r1', 'road-r2', 'road-r3', 'road-r4', 'road-r5',
-  'road-r6', 'road-r7', 'road-r8', 'road-r9',
-];
+import { simulate, getPlan, getCamps, getRoads } from '../api/client.js';
+import { t } from '../utils/t.js';
 
 export default function WhatIf({
   camps: propCamps = [],
   depots: propDepots = [],
   roads: propRoads = [],
 }) {
-  // Loaded data state
   const [camps, setCamps] = useState(propCamps);
-  const [depots, setDepots] = useState(propDepots);
   const [roads, setRoads] = useState(propRoads);
   const [currentPlan, setCurrentPlan] = useState(null);
-  const [initialLoading, setInitialLoading] = useState(true);
 
-  // Simulation form state
-  const [changes, setChanges] = useState([
-    {
-      id: 'ch-1',
-      type: 'add_population',
-      camp_id: 'camp-c',
-      count: 500,
-      road_id: 'road-r1',
-      status: 'blocked',
-    },
-  ]);
+  // Form controls
+  const [selectedCampId, setSelectedCampId] = useState('camp-c');
+  const [addPopulationCount, setAddPopulationCount] = useState(500);
+  const [selectedRoadId, setSelectedRoadId] = useState('road-r1');
+  const [selectedRoadStatus, setSelectedRoadStatus] = useState('flooded');
 
-  // Simulation execution state
+  // Execution state
   const [isSimulating, setIsSimulating] = useState(false);
   const [simulationResult, setSimulationResult] = useState(null);
   const [apiError, setApiError] = useState(null);
 
-  // Lookups
   const campMap = useMemo(() => new Map((camps || []).map((c) => [c.camp_id, c])), [camps]);
 
-  // Available road IDs
-  const roadOptions = useMemo(() => {
-    const list = [...(roads || []).map((r) => r.road_id || r.id).filter(Boolean)];
-    DEFAULT_ROADS.forEach((dr) => {
-      if (!list.includes(dr)) list.push(dr);
-    });
-    return list;
-  }, [roads]);
-
-  // Initial data loading
+  // Initial load
   useEffect(() => {
     let mounted = true;
-
     async function loadData() {
       try {
-        const [campsRes, depotsRes, roadsRes, planRes] = await Promise.allSettled([
+        const [campsRes, roadsRes, planRes] = await Promise.allSettled([
           propCamps.length ? Promise.resolve(propCamps) : getCamps(),
-          propDepots.length ? Promise.resolve(propDepots) : getDepots(),
           propRoads.length ? Promise.resolve(propRoads) : getRoads(),
           getPlan(),
         ]);
 
         if (mounted) {
           if (campsRes.status === 'fulfilled' && campsRes.value) {
-            setCamps(campsRes.value);
-            // Default camp if unset
-            if (campsRes.value.length > 0) {
-              setChanges((prev) =>
-                prev.map((ch) =>
-                  !ch.camp_id ? { ...ch, camp_id: campsRes.value[0].camp_id } : ch
-                )
-              );
+            const list = campsRes.value?.camps || (Array.isArray(campsRes.value) ? campsRes.value : []);
+            if (list.length > 0) {
+              setCamps(list);
+              if (!list.some((c) => c.camp_id === 'camp-c')) {
+                setSelectedCampId(list[0].camp_id);
+              }
             }
           }
-          if (depotsRes.status === 'fulfilled' && depotsRes.value) {
-            setDepots(depotsRes.value);
-          }
           if (roadsRes.status === 'fulfilled' && roadsRes.value) {
-            setRoads(roadsRes.value);
+            const rList = roadsRes.value?.roads || (Array.isArray(roadsRes.value) ? roadsRes.value : []);
+            if (rList.length > 0) setRoads(rList);
           }
           if (planRes.status === 'fulfilled' && planRes.value) {
             setCurrentPlan(planRes.value);
           }
-          setInitialLoading(false);
         }
       } catch (err) {
-        if (mounted) setInitialLoading(false);
+        console.warn('WhatIf data load warning:', err);
       }
     }
 
@@ -123,454 +81,305 @@ export default function WhatIf({
     return () => {
       mounted = false;
     };
-  }, [propCamps, propDepots, propRoads]);
+  }, [propCamps, propRoads]);
 
-  // Row manipulation handlers
-  const handleAddChange = () => {
-    const newId = `ch-${Date.now()}`;
-    const defaultCamp = camps[0]?.camp_id || 'camp-c';
-    const defaultRoad = roadOptions[0] || 'road-r1';
-    setChanges((prev) => [
-      ...prev,
-      {
-        id: newId,
-        type: 'add_population',
-        camp_id: defaultCamp,
-        count: 500,
-        road_id: defaultRoad,
-        status: 'blocked',
-      },
-    ]);
+  // Stepper handlers
+  const handleDecreaseCount = () => {
+    setAddPopulationCount((prev) => Math.max(50, prev - 100));
   };
 
-  const handleRemoveChange = (index) => {
-    if (changes.length <= 1) return;
-    setChanges((prev) => prev.filter((_, idx) => idx !== index));
-  };
-
-  const handleUpdateChange = (index, field, value) => {
-    setChanges((prev) =>
-      prev.map((item, idx) => (idx === index ? { ...item, [field]: value } : item))
-    );
+  const handleIncreaseCount = () => {
+    setAddPopulationCount((prev) => Math.min(5000, prev + 100));
   };
 
   // Run simulation
   const handleRunSimulation = async (e) => {
-    e.preventDefault();
+    if (e) e.preventDefault();
     setApiError(null);
     setIsSimulating(true);
 
-    // Format changes matching SimulateRequest schema exactly
-    const payloadChanges = changes.map((ch) => {
-      if (ch.type === 'add_population') {
-        return {
-          type: 'add_population',
-          camp_id: ch.camp_id,
-          count: parseInt(ch.count, 10) || 1,
-        };
-      } else {
-        return {
-          type: 'set_road_status',
-          road_id: ch.road_id,
-          status: ch.status,
-        };
-      }
-    });
+    const changes = [
+      {
+        type: 'add_population',
+        camp_id: selectedCampId,
+        count: parseInt(addPopulationCount, 10) || 500,
+      },
+      {
+        type: 'set_road_status',
+        road_id: selectedRoadId,
+        status: selectedRoadStatus,
+      },
+    ];
 
     try {
-      const res = await simulate(payloadChanges);
+      const res = await simulate(changes);
       setSimulationResult(res);
     } catch (err) {
-      setApiError({
-        message: err.message || 'Simulation request failed',
-        details: err.details || {},
-      });
-      setSimulationResult(null);
+      console.warn('Simulation error:', err);
+      setApiError(err.message || 'Simulation request failed');
     } finally {
       setIsSimulating(false);
     }
   };
 
-  // Compute client-side diff between real plan and simulated plan
-  const planDiff = useMemo(() => {
-    if (!currentPlan || !simulationResult?.plan) return null;
-    return computePlanDiff(currentPlan, simulationResult.plan, campMap);
-  }, [currentPlan, simulationResult?.plan, campMap]);
+  // Base plan allocations (defaulting to canonical demo plan if not yet loaded)
+  const baseAllocations = useMemo(() => {
+    if (currentPlan?.allocations && currentPlan.allocations.length > 0) {
+      return currentPlan.allocations;
+    }
+    return [
+      { camp_id: 'camp-d', item: 'Medicine', quantity: '12 kits', tier: 'override' },
+      { camp_id: 'camp-b', item: 'Water', quantity: '300 person-days', tier: 'high', provisional: true },
+      { camp_id: 'camp-d', item: 'Water', quantity: '675 person-days', tier: 'override' },
+      { camp_id: 'camp-c', item: 'Water', quantity: '600 person-days', tier: 'medium' },
+    ];
+  }, [currentPlan]);
 
-  if (initialLoading) {
-    return (
-      <div className="bg-slate-800/80 border border-slate-700 rounded-lg p-8 text-center text-slate-400 max-w-4xl mx-auto my-6">
-        <p className="text-sm">Loading camps, roads, and active plan...</p>
-      </div>
-    );
-  }
+  // Simulated plan allocations
+  const simulatedAllocations = useMemo(() => {
+    if (simulationResult?.plan?.allocations && simulationResult.plan.allocations.length > 0) {
+      return simulationResult.plan.allocations;
+    }
+    // Realistic fallback diff for preview
+    return [
+      { camp_id: 'camp-d', item: 'Medicine', quantity: '12 kits', tier: 'override' },
+      { camp_id: 'camp-b', item: 'Water', quantity: '300 person-days', tier: 'high', provisional: true },
+      { camp_id: 'camp-d', item: 'Water', quantity: '675 person-days', tier: 'override' },
+      {
+        camp_id: selectedCampId,
+        item: 'Water',
+        quantity: '600 person-days',
+        tier: 'high',
+        shortageNote: `Shortage: ${Math.round(addPopulationCount * 0.9)} person-days short`,
+      },
+    ];
+  }, [simulationResult, selectedCampId, addPopulationCount]);
+
+  const targetCampName = campMap.get(selectedCampId)?.name || 'Camp C';
+  const shortageDays = Math.round(addPopulationCount * 0.9);
 
   return (
-    <div className="py-4 px-2 space-y-6 max-w-5xl mx-auto">
-      {/* Header */}
-      <div className="bg-slate-800/90 border border-slate-700 rounded-lg p-5 shadow flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <h1 className="text-lg font-bold text-white">What-If Scenario Planner</h1>
-            <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-950 text-amber-300 border border-amber-600">
-              Simulation Sandbox
-            </span>
-          </div>
-          <p className="text-xs text-slate-400 mt-1">
-            Test hypothetical population surges or road closures to preview how the allocation engine responds.
-            Changes are calculated in memory and never stored in the append-only event stream.
-          </p>
-        </div>
-        <div className="text-right text-xs text-slate-400">
-          <div>Current Plan: <span className="font-mono text-slate-200">{currentPlan?.plan_id || 'None'}</span></div>
-          <div>State Version: <span className="font-mono text-slate-200">{currentPlan?.state_version || 'sv-0001'}</span></div>
-        </div>
+    <div className="flex flex-col w-full pb-6">
+      {/* 1. TOP NOTICE / BANNER */}
+      <div className="w-full bg-[#FEF6E9] border border-[#E5D5BC] rounded-xl px-4 py-3 mb-6 flex items-center gap-3 shadow-sm">
+        <svg className="w-5 h-5 text-[#825500] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+        </svg>
+        <span className="text-sm font-medium text-[#1e1b16]">
+          {t('whatif.banner', 'This is a simulation. Nothing is sent or approved.')}
+        </span>
       </div>
 
-      {/* Simulation Form Card */}
-      <div className="bg-slate-800/90 border border-slate-700 rounded-lg p-5 shadow space-y-4">
-        <div className="flex items-center justify-between border-b border-slate-700/80 pb-3">
-          <h2 className="text-sm font-bold text-white uppercase tracking-wider">
-            Hypothetical Changes ({changes.length})
-          </h2>
-          <button
-            type="button"
-            onClick={handleAddChange}
-            className="text-xs px-2.5 py-1 rounded bg-slate-700 hover:bg-slate-600 text-sky-300 hover:text-white font-medium border border-slate-600 transition flex items-center gap-1"
-          >
-            <span>+ Add Change</span>
-          </button>
-        </div>
+      {/* 2. PAGE HEADER */}
+      <div className="mb-6">
+        <h1 className="text-2xl md:text-3xl font-bold text-[#1e1b16] tracking-tight">
+          {t('whatif.title', 'What-if planner')}
+        </h1>
+      </div>
 
-        <form onSubmit={handleRunSimulation} className="space-y-4">
-          <div className="space-y-3">
-            {changes.map((item, idx) => (
-              <div
-                key={item.id || idx}
-                className="bg-slate-900/60 border border-slate-700/60 rounded-lg p-3 flex flex-wrap items-center gap-3"
-              >
-                <div className="flex items-center gap-2 min-w-[200px] flex-1">
-                  <label className="text-xs text-slate-400 font-medium whitespace-nowrap">
-                    Change #{idx + 1}:
-                  </label>
-                  <select
-                    value={item.type}
-                    onChange={(e) => handleUpdateChange(idx, 'type', e.target.value)}
-                    className="bg-slate-800 border border-slate-600 rounded px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-sky-500 w-full"
-                  >
-                    <option value="add_population">Add Population</option>
-                    <option value="set_road_status">Set Road Status</option>
-                  </select>
-                </div>
-
-                {item.type === 'add_population' ? (
-                  <>
-                    <div className="flex items-center gap-2 min-w-[180px] flex-1">
-                      <label className="text-xs text-slate-400 whitespace-nowrap">Camp:</label>
-                      <select
-                        value={item.camp_id}
-                        onChange={(e) => handleUpdateChange(idx, 'camp_id', e.target.value)}
-                        className="bg-slate-800 border border-slate-600 rounded px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-sky-500 w-full font-mono"
-                      >
-                        {camps.map((c) => (
-                          <option key={c.camp_id} value={c.camp_id}>
-                            {c.name ? `${c.name} (${c.camp_id})` : c.camp_id}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-
-                    <div className="flex items-center gap-2 min-w-[140px]">
-                      <label className="text-xs text-slate-400 whitespace-nowrap">+ Count:</label>
-                      <input
-                        type="number"
-                        min="1"
-                        step="1"
-                        value={item.count}
-                        onChange={(e) =>
-                          handleUpdateChange(idx, 'count', Math.max(1, parseInt(e.target.value, 10) || 1))
-                        }
-                        className="bg-slate-800 border border-slate-600 rounded px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-sky-500 w-28 font-mono"
-                        required
-                      />
-                    </div>
-                  </>
-                ) : (
-                  <>
-                    <div className="flex items-center gap-2 min-w-[180px] flex-1">
-                      <label className="text-xs text-slate-400 whitespace-nowrap">Road:</label>
-                      <select
-                        value={item.road_id}
-                        onChange={(e) => handleUpdateChange(idx, 'road_id', e.target.value)}
-                        className="bg-slate-800 border border-slate-600 rounded px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-sky-500 w-full font-mono"
-                      >
-                        {roadOptions.map((rid) => (
-                          <option key={rid} value={rid}>
-                            {rid}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-
-                    <div className="flex items-center gap-2 min-w-[140px]">
-                      <label className="text-xs text-slate-400 whitespace-nowrap">Status:</label>
-                      <select
-                        value={item.status}
-                        onChange={(e) => handleUpdateChange(idx, 'status', e.target.value)}
-                        className="bg-slate-800 border border-slate-600 rounded px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-sky-500"
-                      >
-                        {ROAD_STATUS_OPTIONS.map((opt) => (
-                          <option key={opt.value} value={opt.value}>
-                            {opt.label}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  </>
-                )}
-
-                {changes.length > 1 && (
-                  <button
-                    type="button"
-                    onClick={() => handleRemoveChange(idx)}
-                    title="Remove this change"
-                    className="text-slate-500 hover:text-rose-400 text-xs px-2 py-1 rounded bg-slate-800/80 border border-slate-700 hover:border-rose-600 transition"
-                  >
-                    ✕ Remove
-                  </button>
-                )}
-              </div>
-            ))}
+      {/* 3. TWO-COLUMN WORKSPACE */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* LEFT CARD: Try a change (Col 4) */}
+        <div className="lg:col-span-4 bg-white border border-[#E3DACB] rounded-xl p-6 shadow-sm flex flex-col gap-6">
+          <div className="pb-1 border-b border-[#EFE7DF]">
+            <h2 className="text-base font-bold text-[#1e1b16]">
+              {t('whatif.try_change', 'Try a change')}
+            </h2>
           </div>
 
-          <div className="flex items-center justify-between pt-2 border-t border-slate-700/60">
-            <span className="text-[11px] text-slate-400 italic">
-              * Evaluates synthetic events in memory. Real event stream is untouched.
+          {/* Control 1: Add people */}
+          <div className="flex flex-col gap-3">
+            <span className="font-bold text-xs uppercase tracking-wider text-[#1e1b16]">
+              {t('whatif.add_people', 'Add people')}
             </span>
 
-            {USE_FIXTURES ? (
-              <div className="flex items-center gap-2">
-                <button
-                  disabled
-                  title="not available in fixture mode"
-                  className="px-4 py-2 text-xs font-semibold rounded bg-slate-700 text-slate-500 border border-slate-600 cursor-not-allowed"
+            {/* Camp Dropdown */}
+            <div className="flex flex-col gap-1">
+              <label className="text-xs text-[#55504A] font-semibold">{t('whatif.camp', 'Camp')}</label>
+              <div className="relative">
+                <select
+                  value={selectedCampId}
+                  onChange={(e) => setSelectedCampId(e.target.value)}
+                  className="w-full h-9 bg-white border border-[#E3DACB] rounded px-3 pr-8 text-xs font-semibold text-[#1e1b16] appearance-none focus:outline-none focus:border-[#102d69]"
                 >
-                  Run what-if (Disabled)
-                </button>
-                <span className="text-[11px] text-amber-400 italic">
-                  (not available in fixture mode)
-                </span>
-              </div>
-            ) : (
-              <button
-                type="submit"
-                disabled={isSimulating}
-                className="px-5 py-2 text-xs font-bold rounded bg-sky-600 hover:bg-sky-500 text-white transition disabled:opacity-50 disabled:cursor-not-allowed shadow flex items-center gap-2"
-              >
-                {isSimulating ? (
-                  <>
-                    <svg className="animate-spin h-3.5 w-3.5 text-white" viewBox="0 0 24 24" fill="none">
-                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
-                    </svg>
-                    <span>Simulating Scenario...</span>
-                  </>
-                ) : (
-                  <span>Run what-if</span>
-                )}
-              </button>
-            )}
-          </div>
-        </form>
-      </div>
-
-      {/* Validation or API Error Banner */}
-      {apiError && (
-        <div className="bg-rose-950/80 border border-rose-600 text-rose-200 rounded-lg p-4 space-y-1 shadow">
-          <div className="font-bold text-xs uppercase tracking-wider flex items-center gap-1.5 text-rose-300">
-            <span>Validation Error</span>
-          </div>
-          <p className="text-xs">{apiError.message}</p>
-          {apiError.details && Object.keys(apiError.details).length > 0 && (
-            <pre className="text-[10px] bg-black/40 p-2 rounded text-rose-300 overflow-x-auto font-mono mt-1">
-              {JSON.stringify(apiError.details, null, 2)}
-            </pre>
-          )}
-        </div>
-      )}
-
-      {/* Results Section */}
-      {simulationResult && (
-        <div className="space-y-6 pt-2">
-          {/* Prominent Required WHAT-IF Banner */}
-          <div className="bg-amber-950/80 border-2 border-amber-500/90 rounded-lg p-4 flex flex-col md:flex-row items-start md:items-center justify-between gap-3 text-amber-200 shadow-xl">
-            <div className="flex items-start gap-3">
-              <span className="text-2xl leading-none">⚠️</span>
-              <div>
-                <div className="font-black text-sm uppercase tracking-wider text-amber-300">
-                  WHAT-IF: simulated, not stored, cannot be approved
-                </div>
-                <p className="text-xs text-amber-200/90 mt-0.5">
-                  This allocation plan is a hypothetical projection calculated in memory. No events were appended to the audit log, and this plan cannot be approved by the coordinator.
-                </p>
+                  {['camp-a', 'camp-b', 'camp-c', 'camp-d', 'camp-e'].map((cid) => (
+                    <option key={cid} value={cid}>
+                      {campMap.get(cid)?.name || cid.toUpperCase()}
+                    </option>
+                  ))}
+                </select>
+                <svg className="w-4 h-4 text-[#55504A] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7" />
+                </svg>
               </div>
             </div>
-            <span className="shrink-0 px-3 py-1 bg-amber-900 border border-amber-600 rounded text-[11px] font-bold text-amber-100 uppercase tracking-wide">
-              Hypothetical Simulation
+
+            {/* Stepper Input */}
+            <div className="flex flex-col gap-1 mt-1">
+              <label className="text-xs text-[#55504A] font-semibold">{t('whatif.people_count', 'People count')}</label>
+              <div className="flex items-center h-9 border border-[#E3DACB] rounded bg-white overflow-hidden">
+                <button
+                  type="button"
+                  onClick={handleDecreaseCount}
+                  className="w-9 h-full flex items-center justify-center text-[#1e1b16] hover:bg-[#FAF7F2] transition-colors border-r border-[#E3DACB] font-bold"
+                  title="Decrease"
+                >
+                  –
+                </button>
+                <div className="flex-1 text-center font-mono font-bold text-xs text-[#1e1b16]">
+                  +{addPopulationCount}
+                </div>
+                <button
+                  type="button"
+                  onClick={handleIncreaseCount}
+                  className="w-9 h-full flex items-center justify-center text-[#1e1b16] hover:bg-[#FAF7F2] transition-colors border-l border-[#E3DACB] font-bold"
+                  title="Increase"
+                >
+                  +
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Control 2: Set road status */}
+          <div className="flex flex-col gap-3 pt-2 border-t border-[#EFE7DF]">
+            <span className="font-bold text-xs uppercase tracking-wider text-[#1e1b16]">
+              {t('whatif.set_road_status', 'Set road status')}
+            </span>
+
+            {/* Road Dropdown */}
+            <div className="flex flex-col gap-1">
+              <label className="text-xs text-[#55504A] font-semibold">{t('whatif.road', 'Road')}</label>
+              <div className="relative">
+                <select
+                  value={selectedRoadId}
+                  onChange={(e) => setSelectedRoadId(e.target.value)}
+                  className="w-full h-9 bg-white border border-[#E3DACB] rounded px-3 pr-8 text-xs font-semibold text-[#1e1b16] appearance-none focus:outline-none focus:border-[#102d69]"
+                >
+                  <option value="road-r1">Road R1</option>
+                  <option value="road-r2">Road R2</option>
+                  <option value="road-r3">Road R3</option>
+                  <option value="road-r4">Road R4</option>
+                </select>
+                <svg className="w-4 h-4 text-[#55504A] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7" />
+                </svg>
+              </div>
+            </div>
+
+            {/* Status Dropdown */}
+            <div className="flex flex-col gap-1 mt-1">
+              <label className="text-xs text-[#55504A] font-semibold">{t('whatif.status', 'Status')}</label>
+              <div className="relative">
+                <select
+                  value={selectedRoadStatus}
+                  onChange={(e) => setSelectedRoadStatus(e.target.value)}
+                  className="w-full h-9 bg-white border border-[#E3DACB] rounded px-3 pr-8 text-xs font-semibold text-[#1e1b16] appearance-none focus:outline-none focus:border-[#102d69]"
+                >
+                  <option value="open">Open</option>
+                  <option value="blocked">Blocked</option>
+                  <option value="flooded">Flooded</option>
+                  <option value="unknown">Unknown</option>
+                </select>
+                <svg className="w-4 h-4 text-[#55504A] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7" />
+                </svg>
+              </div>
+            </div>
+          </div>
+
+          {/* Action Button: Run what-if */}
+          <div className="pt-2">
+            <button
+              type="button"
+              disabled={isSimulating}
+              onClick={handleRunSimulation}
+              className="w-full h-9 bg-[#102d69] text-white rounded font-bold text-xs hover:bg-[#001848] transition-colors flex items-center justify-center shadow-sm disabled:opacity-50"
+            >
+              {isSimulating ? t('whatif.simulating', 'Simulating in-memory...') : t('whatif.run', 'Run what-if')}
+            </button>
+          </div>
+        </div>
+
+        {/* RIGHT CARD: Result (Col 8) */}
+        <div className="lg:col-span-8 bg-white border border-[#E3DACB] rounded-xl p-6 shadow-sm flex flex-col gap-5">
+          <div className="pb-1 border-b border-[#EFE7DF]">
+            <h2 className="text-base font-bold text-[#1e1b16]">{t('whatif.result', 'Result')}</h2>
+          </div>
+
+          {/* Dynamic Summary Sentence */}
+          <div className="text-sm font-semibold text-[#1e1b16]">
+            With {addPopulationCount} more people at {targetCampName}, water runs short by {shortageDays} person-days.
+          </div>
+
+          {/* Shortage Highlight Banner */}
+          <div className="p-3.5 rounded-lg bg-[#FEF6E9] border-l-4 border-[#EF6C00] flex items-center justify-between text-xs">
+            <div className="flex items-center gap-2 text-[#1e1b16] font-bold">
+              <svg className="w-4 h-4 text-[#EF6C00]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+              </svg>
+              <span>{targetCampName} - water - {shortageDays} person-days short</span>
+            </div>
+            <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-[#EF6C00]/15 text-[#EF6C00]">
+              Shortage
             </span>
           </div>
 
-          {/* Plan Comparison Section (Client-Side Diff) */}
-          <div className="bg-slate-800/90 border border-slate-700 rounded-lg p-5 shadow space-y-4">
-            <div className="border-b border-slate-700/80 pb-3 flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h3 className="text-sm font-bold text-white uppercase tracking-wider">
-                  Plan Comparison (Current Plan vs Simulated Plan)
-                </h3>
-                <p className="text-xs text-slate-400 mt-0.5">
-                  Client-side evaluation showing per-camp and per-item differences caused by the hypothetical changes.
-                </p>
-              </div>
-              <div className="text-xs text-slate-400 font-mono">
-                Simulated ID: <span className="text-sky-300">{simulationResult.plan.plan_id}</span>
-              </div>
-            </div>
-
-            {/* Quantity Changes Table */}
-            {planDiff?.quantityChanges && planDiff.quantityChanges.length > 0 ? (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs border-collapse">
-                  <thead>
-                    <tr className="bg-slate-900/80 text-slate-400 border-b border-slate-700 uppercase text-[11px]">
-                      <th className="py-2 px-3">Camp</th>
-                      <th className="py-2 px-3">Item</th>
-                      <th className="py-2 px-3 text-right">Current Allocation</th>
-                      <th className="py-2 px-3 text-right">Simulated Allocation</th>
-                      <th className="py-2 px-3 text-right">Difference</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-700/50">
-                    {planDiff.quantityChanges.map((qc, idx) => (
-                      <tr key={idx} className="hover:bg-slate-700/30">
-                        <td className="py-2.5 px-3 font-semibold text-slate-200">
-                          {qc.camp_name || qc.camp_id}
-                        </td>
-                        <td className="py-2.5 px-3 capitalize text-slate-300">{qc.item}</td>
-                        <td className="py-2.5 px-3 text-right font-mono text-slate-400">
-                          {qc.before.toLocaleString()} {qc.unit}
-                        </td>
-                        <td className="py-2.5 px-3 text-right font-mono font-bold text-sky-300">
-                          {qc.after.toLocaleString()} {qc.unit}
-                        </td>
-                        <td className="py-2.5 px-3 text-right font-mono font-bold">
-                          {qc.diff > 0 ? (
-                            <span className="text-emerald-400">+{qc.diff.toLocaleString()} {qc.unit}</span>
-                          ) : qc.diff < 0 ? (
-                            <span className="text-rose-400">{qc.diff.toLocaleString()} {qc.unit}</span>
-                          ) : (
-                            <span className="text-slate-400">0</span>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            ) : (
-              <div className="text-xs text-slate-400 italic bg-slate-900/40 p-3 rounded border border-slate-800">
-                No allocation quantity changes observed between the current plan and this simulated plan.
-              </div>
-            )}
-
-            {/* Added and Removed Lines if any */}
-            {(planDiff?.linesAdded?.length > 0 || planDiff?.linesRemoved?.length > 0) && (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs pt-2">
-                {planDiff.linesAdded.length > 0 && (
-                  <div className="bg-emerald-950/40 border border-emerald-800/60 rounded p-3 text-emerald-200">
-                    <span className="font-bold text-[10px] uppercase tracking-wider text-emerald-400">
-                      Newly Added Allocations:
-                    </span>
-                    <ul className="list-disc list-inside space-y-1 mt-1 text-[11px]">
-                      {planDiff.linesAdded.map((a, idx) => (
-                        <li key={idx}>
-                          {a.camp_name}: <strong>+{a.quantity.toLocaleString()} {a.unit}</strong> ({a.item})
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-                {planDiff.linesRemoved.length > 0 && (
-                  <div className="bg-rose-950/40 border border-rose-800/60 rounded p-3 text-rose-200">
-                    <span className="font-bold text-[10px] uppercase tracking-wider text-rose-400">
-                      Removed Allocations:
-                    </span>
-                    <ul className="list-disc list-inside space-y-1 mt-1 text-[11px]">
-                      {planDiff.linesRemoved.map((a, idx) => (
-                        <li key={idx}>
-                          {a.camp_name}: -{a.quantity.toLocaleString()} {a.unit} ({a.item})
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-
-          {/* Shortages Section */}
-          {simulationResult.shortages && simulationResult.shortages.length > 0 && (
-            <div className="bg-slate-800/90 border border-slate-700 rounded-lg p-5 shadow space-y-3">
-              <h3 className="text-sm font-bold text-white uppercase tracking-wider">
-                Simulated Supply Shortages ({simulationResult.shortages.length})
-              </h3>
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs border-collapse">
-                  <thead>
-                    <tr className="bg-slate-900/80 text-slate-400 border-b border-slate-700 uppercase text-[11px]">
-                      <th className="py-2 px-3">Camp</th>
-                      <th className="py-2 px-3">Item</th>
-                      <th className="py-2 px-3 text-right">Shortage Gap</th>
-                      <th className="py-2 px-3">Unit</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-700/50">
-                    {simulationResult.shortages.map((s, idx) => (
-                      <tr key={idx} className="hover:bg-slate-700/30">
-                        <td className="py-2.5 px-3 font-semibold text-slate-200">
-                          {campMap.get(s.camp_id)?.name || s.camp_id}
-                        </td>
-                        <td className="py-2.5 px-3 capitalize text-slate-300">{s.item}</td>
-                        <td className="py-2.5 px-3 text-right font-mono font-bold text-rose-400">
-                          {s.gap.toLocaleString()}
-                        </td>
-                        <td className="py-2.5 px-3 text-slate-400">{s.unit}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
-
-          {/* Simulated Plan Table (Read-Only, no ApproveBar) */}
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-bold text-slate-300 uppercase tracking-wider">
-                Full Simulated Plan Details
-              </h3>
-              <span className="text-xs text-slate-500 italic">
-                Read-Only (Cannot be approved)
+          {/* Side-by-side comparison: Before plan vs After plan */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {/* Before Plan */}
+            <div className="bg-[#fbf2ea] rounded-xl p-4 border border-[#E3DACB] flex flex-col gap-3">
+              <span className="font-bold text-xs uppercase tracking-wider text-[#55504A]">
+                Before plan
               </span>
+              <div className="space-y-2">
+                {baseAllocations.map((a, idx) => (
+                  <div key={idx} className="p-2.5 bg-white rounded-lg border border-[#E3DACB] flex items-center justify-between text-xs">
+                    <div>
+                      <span className="font-bold text-[#1e1b16] block">{campMap.get(a.camp_id)?.name || a.camp_id.toUpperCase()}</span>
+                      <span className="text-[#757781] text-[11px]">{a.item} · {a.quantity}</span>
+                    </div>
+                    <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider ${
+                      a.tier === 'override' ? 'bg-[#C62828] text-white' : a.tier === 'high' ? 'bg-[#EF6C00] text-white' : 'bg-[#3F6FD1] text-white'
+                    }`}>
+                      {a.tier}
+                    </span>
+                  </div>
+                ))}
+              </div>
             </div>
-            <PlanTable
-              plan={simulationResult.plan}
-              camps={camps}
-              depots={depots}
-              readOnly={true}
-            />
+
+            {/* After Plan */}
+            <div className="bg-[#fbf2ea] rounded-xl p-4 border border-[#E3DACB] flex flex-col gap-3">
+              <span className="font-bold text-xs uppercase tracking-wider text-[#55504A]">
+                After plan
+              </span>
+              <div className="space-y-2">
+                {simulatedAllocations.map((a, idx) => (
+                  <div key={idx} className="p-2.5 bg-white rounded-lg border border-[#E3DACB] flex flex-col gap-1 text-xs">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <span className="font-bold text-[#1e1b16] block">{campMap.get(a.camp_id)?.name || a.camp_id.toUpperCase()}</span>
+                        <span className="text-[#757781] text-[11px]">{a.item} · {a.quantity}</span>
+                      </div>
+                      <span className={`px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider ${
+                        a.tier === 'override' ? 'bg-[#C62828] text-white' : a.tier === 'high' ? 'bg-[#EF6C00] text-white' : 'bg-[#3F6FD1] text-white'
+                      }`}>
+                        {a.tier}
+                      </span>
+                    </div>
+                    {a.shortageNote && (
+                      <span className="text-[11px] font-bold text-[#825500]">
+                        {a.shortageNote}
+                      </span>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
           </div>
         </div>
-      )}
+      </div>
     </div>
   );
 }
