@@ -15,31 +15,37 @@ export default function Home({
   onOpenObservation,
   onOpenMap,
   onOpenTasks,
+  onOpenOutbox,
 }) {
   const [guardError, setGuardError] = useState(null);
   const [openTaskCount, setOpenTaskCount] = useState(0);
+  const [queuedCount, setQueuedCount] = useState(0);
 
-  // Live count of assigned or accepted tasks for volunteer
+  // Live count of assigned or accepted tasks for volunteer and queued outbox count
   useEffect(() => {
     let cancelled = false;
-    async function loadOpenTasks() {
-      if (session?.role !== 'volunteer') return;
+    async function loadCounts() {
       try {
-        const [tasks, events] = await Promise.all([
+        const [tasks, events, pending, photos] = await Promise.all([
           db.tasks.toArray(),
           db.eventLog.toArray(),
+          db.outbox.count(),
+          db.photos.count(),
         ]);
         if (cancelled) return;
-        const active = (tasks || []).filter((task) => {
-          const st = effectiveTaskState(task, events);
-          return st === 'assigned' || st === 'accepted';
-        });
-        setOpenTaskCount(active.length);
+        if (session?.role === 'volunteer') {
+          const active = (tasks || []).filter((task) => {
+            const st = effectiveTaskState(task, events);
+            return st === 'assigned' || st === 'accepted';
+          });
+          setOpenTaskCount(active.length);
+        }
+        setQueuedCount((pending || 0) + (photos || 0));
       } catch {
         // Ignore errors
       }
     }
-    loadOpenTasks();
+    loadCounts();
     return () => {
       cancelled = true;
     };
@@ -170,6 +176,28 @@ export default function Home({
               </div>
               <div className="text-xs text-indigo-100 mt-0.5">
                 {t('home.mapTileDesc')}
+              </div>
+            </div>
+            <span className="text-xl font-bold">→</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onOpenOutbox}
+            className="w-full text-left p-4 rounded-xl bg-gradient-to-r from-slate-700 to-slate-800 text-white shadow-md hover:from-slate-800 hover:to-slate-900 active:scale-[0.99] transition cursor-pointer flex items-center justify-between min-h-[56px]"
+          >
+            <div>
+              <div className="text-base font-bold flex items-center gap-2">
+                <span aria-hidden="true">📤</span>
+                <span>{t('home.outboxTile')}</span>
+                {queuedCount > 0 && (
+                  <span className="px-2 py-0.5 text-xs font-bold bg-amber-400 text-amber-950 rounded-full shadow-xs">
+                    {queuedCount}
+                  </span>
+                )}
+              </div>
+              <div className="text-xs text-slate-200 mt-0.5">
+                {t('home.outboxTileDesc')}
               </div>
             </div>
             <span className="text-xl font-bold">→</span>

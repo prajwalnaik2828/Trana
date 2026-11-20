@@ -11,6 +11,8 @@ import Observation from './screens/Observation.jsx';
 import MapScreen from './screens/MapScreen.jsx';
 import Tasks from './screens/Tasks.jsx';
 import VerifyReport from './screens/VerifyReport.jsx';
+import Outbox from './screens/Outbox.jsx';
+import StatusBanner from './components/StatusBanner.jsx';
 import DevPanel from './screens/DevPanel.jsx';
 import { getSession, isStorageAvailable } from './lib/session.js';
 import { startScheduler, stopScheduler } from './sync/scheduler.js';
@@ -152,6 +154,9 @@ export default function App() {
         </div>
       )}
 
+      {/* Persistent Status Banner for all post-join screens */}
+      {session && <StatusBanner onOpenOutbox={() => setScreen('outbox')} />}
+
       {/* Main Screen Content */}
       <main className="flex-1 flex flex-col justify-center py-6 px-4 max-w-md w-full mx-auto">
         {screen === 'home' && session && (
@@ -162,6 +167,7 @@ export default function App() {
             onOpenObservation={() => setScreen('observation')}
             onOpenMap={() => setScreen('map')}
             onOpenTasks={() => setScreen('tasks')}
+            onOpenOutbox={() => setScreen('outbox')}
           />
         )}
 
@@ -203,6 +209,13 @@ export default function App() {
             task={selectedTask}
             onBack={() => setScreen('tasks')}
             onComplete={() => setScreen('tasks')}
+          />
+        )}
+
+        {screen === 'outbox' && session && (
+          <Outbox
+            session={session}
+            onBack={() => setScreen('home')}
           />
         )}
 
