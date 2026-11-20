@@ -29,18 +29,23 @@ except ImportError as e:
 HTTP_TIMEOUT_S = 10
 
 
-def http_request(url: str, method: str = "GET", body: dict = None, timeout: float = HTTP_TIMEOUT_S):
+def http_request(url: str, method: str = "GET", body: dict = None, timeout: float = HTTP_TIMEOUT_S, accept: str = "application/json"):
     """Execute an HTTP request using urllib.request and return (status_code, response_data, error_msg)."""
     req_data = json.dumps(body).encode("utf-8") if body is not None else None
-    headers = {"Accept": "application/json"}
+    headers = {"Accept": accept}
     if req_data is not None:
         headers["Content-Type"] = "application/json"
 
     req = urllib.request.Request(url, data=req_data, headers=headers, method=method)
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
+            content_type = resp.headers.get("Content-Type", "")
             content = resp.read().decode("utf-8")
-            data = json.loads(content) if content else None
+            if "application/json" in content_type:
+                data = json.loads(content) if content else None
+            else:
+                # text/csv or other raw content
+                data = content
             return resp.status, data, None
     except urllib.error.HTTPError as e:
         content = e.read().decode("utf-8")
@@ -361,6 +366,79 @@ def main():
                 record_fail("tasks", f"HTTP {status}: {data or err}")
         except Exception as e:
             record_fail("tasks", str(e))
+
+        # Check K: GET /api/routes?from=depot-1&to=camp-b
+        try:
+            status, data, err = http_request(f"{base_url}/api/routes?from=depot-1&to=camp-b", method="GET", timeout=timeout)
+            if status == 200 and isinstance(data, dict):
+                req_keys = ["ok", "eta", "path", "warnings"]
+                missing_keys = [k for k in req_keys if k not in data]
+                if missing_keys:
+                    record_fail("routes", f"missing keys {missing_keys}")
+                elif not isinstance(data.get("path"), list) or not isinstance(data.get("warnings"), list):
+                    record_fail("routes", "path or warnings is not a list")
+                else:
+                    record_pass("routes", f"ok={data.get('ok')}, eta={data.get('eta')}m, path_len={len(data.get('path'))}")
+            else:
+                record_fail("routes", f"HTTP {status}: {data or err}")
+        except Exception as e:
+            record_fail("routes", str(e))
+
+        # Check L: GET /api/insights
+        try:
+            status, data, err = http_request(f"{base_url}/api/insights", method="GET", timeout=timeout)
+            if status == 200 and isinstance(data, dict):
+                req_keys = ["as_of", "equity", "decision_log"]
+                missing_keys = [k for k in req_keys if k not in data]
+                equity = data.get("equity", {})
+                if missing_keys:
+                    record_fail("insights", f"missing keys {missing_keys}")
+                elif not isinstance(equity, dict) or "trana" not in equity or "baseline" not in equity:
+                    record_fail("insights", "equity missing trana or baseline")
+                elif not isinstance(data.get("decision_log"), list):
+                    record_fail("insights", "decision_log is not a list")
+                else:
+                    record_pass("insights", f"as_of={data.get('as_of')}, decisions={len(data.get('decision_log'))}")
+            else:
+                record_fail("insights", f"HTTP {status}: {data or err}")
+        except Exception as e:
+            record_fail("insights", str(e))
+
+        # Check M: POST /api/simulate
+        try:
+            sim_body = {
+                "changes": [
+                    {"type": "add_population", "camp_id": "camp-c", "count": 500}
+                ]
+            }
+            status, data, err = http_request(f"{base_url}/api/simulate", method="POST", body=sim_body, timeout=timeout)
+            if status == 200 and isinstance(data, dict):
+                if "plan" not in data or "shortages" not in data:
+                    record_fail("simulate", "response missing plan or shortages")
+                elif not isinstance(data.get("plan"), dict) or not isinstance(data.get("shortages"), list):
+                    record_fail("simulate", "plan is not a dict or shortages not a list")
+                else:
+                    record_pass("simulate", f"simulated plan_id={data.get('plan', {}).get('plan_id')}")
+            else:
+                record_fail("simulate", f"HTTP {status}: {data or err}")
+        except Exception as e:
+            record_fail("simulate", str(e))
+
+        # Check N: GET /api/report?format=csv
+        try:
+            status, data, err = http_request(f"{base_url}/api/report?format=csv", method="GET", timeout=timeout, accept="text/csv")
+            if status == 200 and isinstance(data, str):
+                lines = [line.strip() for line in data.splitlines() if line.strip()]
+                if not lines:
+                    record_fail("report_csv", "empty CSV response body")
+                elif "camp_id" not in lines[0] or "data_label" not in lines[0]:
+                    record_fail("report_csv", f"header missing camp_id or data_label: {lines[0]}")
+                else:
+                    record_pass("report_csv", f"valid text/csv with {len(lines)} lines including header")
+            else:
+                record_fail("report_csv", f"HTTP {status}: {data or err}")
+        except Exception as e:
+            record_fail("report_csv", str(e))
 
     # --------------------------------------------------------------------------
     # Final Summary
