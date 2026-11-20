@@ -6,10 +6,13 @@ import json
 from pathlib import Path
 from typing import Any
 import uuid
+from fastapi.testclient import TestClient
 import pytest
 
 from app import db
+from app.db import get_session
 from app.events.models import to_iso_z, utc_now
+from app.main import app
 
 
 @pytest.fixture(autouse=True)
@@ -80,3 +83,16 @@ def tmp_db(tmp_path: Path):
     finally:
         session.close()
         db.configure_engine()
+
+
+@pytest.fixture
+def client(tmp_db):
+    """FastAPI TestClient using the isolated tmp_db session."""
+
+    def _override_get_session():
+        yield tmp_db
+
+    app.dependency_overrides[get_session] = _override_get_session
+    with TestClient(app, raise_server_exceptions=False) as c:
+        yield c
+    app.dependency_overrides.clear()
