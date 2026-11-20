@@ -79,6 +79,9 @@ def init_db():
     if engine is None:
         configure_engine()
 
+    import app.events.store  # noqa: F401
+    import app.tasks.service  # noqa: F401
+
     Base.metadata.create_all(bind=engine)
 
     with engine.begin() as conn:

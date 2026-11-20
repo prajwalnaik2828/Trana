@@ -55,8 +55,13 @@ class SyncResponse(BaseModel):
 def get_open_tasks(session: Session, user_id: str) -> list[dict]:
     """Retrieve open verification tasks for a user.
 
-    Wired to tasks.service in Phase 7.
+    Only volunteers receive tasks; other roles receive [].
     """
+    from app import settings
+    from app.tasks.service import open_tasks_for
+
+    if user_id in settings.volunteer_user_ids():
+        return open_tasks_for(session, user_id)
     return []
 
 
