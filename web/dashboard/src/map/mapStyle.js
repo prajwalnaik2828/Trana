@@ -21,15 +21,18 @@ export function registerPmtilesProtocol() {
   }
 }
 
-export function buildMapStyle(pmtilesUrl = import.meta.env.VITE_PMTILES_URL) {
+export function buildMapStyle(pmtilesUrl = import.meta.env.VITE_PMTILES_URL || '/tiles/mangaluru.pmtiles') {
   if (pmtilesUrl && pmtilesUrl.trim()) {
     registerPmtilesProtocol();
+    const resolvedUrl = typeof window !== 'undefined' && pmtilesUrl.startsWith('/')
+      ? `${window.location.origin}${pmtilesUrl}`
+      : pmtilesUrl;
     return {
       version: 8,
       sources: {
         basemap: {
           type: 'vector',
-          url: `pmtiles://${pmtilesUrl}`,
+          url: `pmtiles://${resolvedUrl}`,
           attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> (simulated demo)',
         },
       },
