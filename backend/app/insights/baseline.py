@@ -30,7 +30,7 @@ def baseline_allocate(state: Dict[str, Any], cfg: Optional[Any] = None) -> Dict[
     # TODO(decision): Person A's allocation code is a stub, so we mirror the unmet need formula here.
     # TODO(decision): In-transit quantities are ignored.
     # TODO(decision): The baseline allocates water only (unit: person_days) because water is the primary item with days of supply.
-    target_days = getattr(cfg, "TARGET_DAYS", 3)
+    target_days = cfg.TARGET_DAYS
     daily_need = getattr(cfg, "WATER_DAILY_NEED", getattr(cfg, "WATER_DAILY_NEED_PERSON_DAYS", 1.0))
 
     state_version = state.get("state_version", "v0")
