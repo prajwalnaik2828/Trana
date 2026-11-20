@@ -343,31 +343,8 @@ export default function MapPanel({
   }, [camps, depots, tasks, events, selectedCampId, onSelectCamp]);
 
   return (
-    <div className="relative w-full h-full min-h-[500px] rounded-lg overflow-hidden border border-slate-700 shadow-inner bg-slate-950">
+    <div className="relative w-full h-full min-h-[500px] rounded-2xl overflow-hidden bg-[#F4EFE6]">
       <div ref={mapContainerRef} className="w-full h-full" />
-
-      {/* Road Legend Overlay */}
-      <div className="absolute bottom-3 left-3 bg-slate-900/90 border border-slate-700 rounded-md p-2.5 text-xs text-slate-300 shadow backdrop-blur-sm pointer-events-auto">
-        <span className="font-bold text-[10px] uppercase text-slate-400 block mb-1.5">Road Network &amp; Closures</span>
-        <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-[11px]">
-          <div className="flex items-center gap-2">
-            <span className="w-3.5 h-1 bg-emerald-500 rounded"></span>
-            <span>Passable</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="w-3.5 h-1 bg-rose-500 rounded"></span>
-            <span>Confirmed closed</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="w-3.5 h-0.5 border-t-2 border-dashed border-amber-500"></span>
-            <span>Unconfirmed closure</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="w-3.5 h-0.5 border-t-2 border-dashed border-slate-400"></span>
-            <span>Unknown</span>
-          </div>
-        </div>
-      </div>
     </div>
   );
 }

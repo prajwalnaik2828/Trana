@@ -41,7 +41,27 @@ export function buildMapStyle(pmtilesUrl = import.meta.env.VITE_PMTILES_URL || '
           id: 'background',
           type: 'background',
           paint: {
-            'background-color': '#0f172a',
+            'background-color': '#F4EFE6', // Warm sandy cream land
+          },
+        },
+        {
+          id: 'landcover',
+          type: 'fill',
+          source: 'basemap',
+          'source-layer': 'landcover',
+          paint: {
+            'fill-color': '#E2EFE5', // Soft pastel sage green
+            'fill-opacity': 0.7,
+          },
+        },
+        {
+          id: 'park',
+          type: 'fill',
+          source: 'basemap',
+          'source-layer': 'park',
+          paint: {
+            'fill-color': '#DCF0E2',
+            'fill-opacity': 0.6,
           },
         },
         {
@@ -50,24 +70,55 @@ export function buildMapStyle(pmtilesUrl = import.meta.env.VITE_PMTILES_URL || '
           source: 'basemap',
           'source-layer': 'water',
           paint: {
-            'fill-color': '#1e293b',
+            'fill-color': '#DCEBF7', // Soft coastal water pastel blue
           },
         },
         {
-          id: 'roads',
+          id: 'waterway',
           type: 'line',
           source: 'basemap',
-          'source-layer': 'roads',
+          'source-layer': 'waterway',
           paint: {
-            'line-color': '#334155',
+            'line-color': '#C2DCF0',
+            'line-width': 1.5,
+          },
+        },
+        {
+          id: 'building',
+          type: 'fill',
+          source: 'basemap',
+          'source-layer': 'building',
+          paint: {
+            'fill-color': '#EAE3D6',
+            'fill-opacity': 0.8,
+          },
+        },
+        {
+          id: 'transportation',
+          type: 'line',
+          source: 'basemap',
+          'source-layer': 'transportation',
+          paint: {
+            'line-color': '#D8CFC0', // Subtle muted road line
+            'line-width': 1.2,
+          },
+        },
+        {
+          id: 'boundary',
+          type: 'line',
+          source: 'basemap',
+          'source-layer': 'boundary',
+          paint: {
+            'line-color': '#D1C7B7',
             'line-width': 1,
+            'line-dasharray': [2, 2],
           },
         },
       ],
     };
   }
 
-  // Plain dark fallback style (no glyphs, minimal background)
+  // Plain warm light fallback style (matching TRANA design palette)
   return {
     version: 8,
     sources: {},
@@ -76,7 +127,7 @@ export function buildMapStyle(pmtilesUrl = import.meta.env.VITE_PMTILES_URL || '
         id: 'background',
         type: 'background',
         paint: {
-          'background-color': '#0f172a',
+          'background-color': '#F4EFE6',
         },
       },
     ],
