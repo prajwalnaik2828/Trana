@@ -33,6 +33,42 @@ const storedEvents = []; // [{ seq, server_time, ...event }]
 const storedEventIds = new Set();
 const storedPhotos = new Map(); // photo_id -> Buffer
 
+const initialNow = Date.now();
+const storedTasks = new Map([
+  [
+    'task-demo-1',
+    {
+      task_id: 'task-demo-1',
+      kind: 'verify_camp',
+      camp_id: 'camp-demo-1',
+      camp_name: 'Demo Camp 1 (SIMULATED)',
+      camp_location: DEMO_CENTER,
+      status: 'assigned',
+      assigned_to: 'u-vol-01',
+      reason: 'No report within the expected interval (SIMULATED)',
+      created_at: new Date(initialNow - 300000).toISOString(),
+      accept_by: new Date(initialNow + 600000).toISOString(),
+      complete_by: new Date(initialNow + 1800000).toISOString(),
+    },
+  ],
+  [
+    'task-demo-2',
+    {
+      task_id: 'task-demo-2',
+      kind: 'verify_camp',
+      camp_id: 'camp-demo-2',
+      camp_name: 'Demo Camp 2 (SIMULATED)',
+      camp_location: { lat: DEMO_CENTER.lat - 0.005, lng: DEMO_CENTER.lng + 0.008 },
+      status: 'assigned',
+      assigned_to: 'u-vol-01',
+      reason: 'Conflicting reports received from field (SIMULATED)',
+      created_at: new Date(initialNow - 120000).toISOString(),
+      accept_by: new Date(initialNow + 720000).toISOString(),
+      complete_by: new Date(initialNow + 2400000).toISOString(),
+    },
+  ],
+]);
+
 console.log('='.repeat(50));
 console.log('TRANA DEV STUB — SIMULATED DATA');
 console.log(`Stub server listening on http://127.0.0.1:${STUB_PORT}`);
@@ -217,6 +253,22 @@ const server = http.createServer(async (req, res) => {
             server_time: nowIso,
           };
           storedEvents.push(stored);
+
+          // Update simulated task states
+          if (ev.type === 'task_accepted' && ev.payload?.task_id) {
+            const t = storedTasks.get(ev.payload.task_id);
+            if (t && t.status === 'assigned') {
+              t.status = 'accepted';
+              console.log(`[STUB] Task ${t.task_id} status updated to: accepted`);
+            }
+          } else if (ev.type === 'verification_report' && ev.payload?.task_id) {
+            const t = storedTasks.get(ev.payload.task_id);
+            if (t) {
+              const outcome = ev.payload?.outcome;
+              t.status = outcome === 'unreachable' ? 'unreachable' : 'completed';
+              console.log(`[STUB] Task ${t.task_id} status updated to: ${t.status}`);
+            }
+          }
         }
       }
 
@@ -224,25 +276,12 @@ const server = http.createServer(async (req, res) => {
       const cursorNum = parseInt(last_cursor, 10) || 0;
       const new_events = storedEvents.filter((e) => e.seq > cursorNum).slice(0, 500);
 
-      // Tasks for volunteer u-vol-01
+      // Tasks for volunteer u-vol-01 (completed/unreachable/expired tasks are no longer returned as open)
       let tasks = [];
       if (user_id === 'u-vol-01') {
-        const nowMs = Date.now();
-        tasks = [
-          {
-            task_id: 'task-demo-1',
-            kind: 'verify_camp',
-            camp_id: 'camp-demo-1',
-            camp_name: 'Demo Camp 1 (SIMULATED)',
-            camp_location: DEMO_CENTER,
-            status: 'assigned',
-            assigned_to: 'u-vol-01',
-            reason: 'No report within the expected interval (SIMULATED)',
-            created_at: new Date(nowMs - 300000).toISOString(),
-            accept_by: new Date(nowMs + 600000).toISOString(),
-            complete_by: new Date(nowMs + 1800000).toISOString(),
-          },
-        ];
+        tasks = Array.from(storedTasks.values()).filter(
+          (t) => t.assigned_to === user_id && !['completed', 'unreachable', 'expired'].includes(t.status)
+        );
       }
 
       res.writeHead(200, { 'Content-Type': 'application/json' });

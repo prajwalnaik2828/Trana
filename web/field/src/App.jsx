@@ -9,6 +9,8 @@ import Home from './screens/Home.jsx';
 import CampReport from './screens/CampReport.jsx';
 import Observation from './screens/Observation.jsx';
 import MapScreen from './screens/MapScreen.jsx';
+import Tasks from './screens/Tasks.jsx';
+import VerifyReport from './screens/VerifyReport.jsx';
 import DevPanel from './screens/DevPanel.jsx';
 import { getSession, isStorageAvailable } from './lib/session.js';
 import { startScheduler, stopScheduler } from './sync/scheduler.js';
@@ -22,6 +24,7 @@ export default function App() {
   const initialSession = getSession();
   const [screen, setScreen] = useState(initialSession ? 'home' : 'join');
   const [session, setSession] = useState(initialSession);
+  const [selectedTask, setSelectedTask] = useState(null);
   const [needRefresh, setNeedRefresh] = useState(false);
   const [updateFunction, setUpdateFunction] = useState(null);
   const [hash, setHash] = useState(() => (typeof window !== 'undefined' ? window.location.hash : ''));
@@ -158,6 +161,7 @@ export default function App() {
             onOpenCampReport={() => setScreen('camp_report')}
             onOpenObservation={() => setScreen('observation')}
             onOpenMap={() => setScreen('map')}
+            onOpenTasks={() => setScreen('tasks')}
           />
         )}
 
@@ -179,6 +183,26 @@ export default function App() {
           <MapScreen
             session={session}
             onBack={() => setScreen('home')}
+          />
+        )}
+
+        {screen === 'tasks' && session && (
+          <Tasks
+            session={session}
+            onBack={() => setScreen('home')}
+            onOpenVerifyReport={(task) => {
+              setSelectedTask(task);
+              setScreen('verify_report');
+            }}
+          />
+        )}
+
+        {screen === 'verify_report' && session && selectedTask && (
+          <VerifyReport
+            session={session}
+            task={selectedTask}
+            onBack={() => setScreen('tasks')}
+            onComplete={() => setScreen('tasks')}
           />
         )}
 

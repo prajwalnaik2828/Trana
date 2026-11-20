@@ -2,13 +2,48 @@
 // Purpose: Authenticated field worker Home screen with camp report entry tile
 // Owner: Person B
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { clearSession } from '../lib/session.js';
 import { t } from '../i18n/index.js';
 import { db } from '../db/db.js';
+import { effectiveTaskState } from '../lib/tasks.js';
 
-export default function Home({ session, onChangeCode, onOpenCampReport, onOpenObservation, onOpenMap }) {
+export default function Home({
+  session,
+  onChangeCode,
+  onOpenCampReport,
+  onOpenObservation,
+  onOpenMap,
+  onOpenTasks,
+}) {
   const [guardError, setGuardError] = useState(null);
+  const [openTaskCount, setOpenTaskCount] = useState(0);
+
+  // Live count of assigned or accepted tasks for volunteer
+  useEffect(() => {
+    let cancelled = false;
+    async function loadOpenTasks() {
+      if (session?.role !== 'volunteer') return;
+      try {
+        const [tasks, events] = await Promise.all([
+          db.tasks.toArray(),
+          db.eventLog.toArray(),
+        ]);
+        if (cancelled) return;
+        const active = (tasks || []).filter((task) => {
+          const st = effectiveTaskState(task, events);
+          return st === 'assigned' || st === 'accepted';
+        });
+        setOpenTaskCount(active.length);
+      } catch {
+        // Ignore errors
+      }
+    }
+    loadOpenTasks();
+    return () => {
+      cancelled = true;
+    };
+  }, [session]);
 
   const getRoleLabel = (role) => {
     if (role === 'camp_lead') return t('home.roleCampLead');
@@ -63,6 +98,30 @@ export default function Home({ session, onChangeCode, onOpenCampReport, onOpenOb
 
         {/* Action Tiles */}
         <div className="pt-2 space-y-3">
+          {session?.role === 'volunteer' && (
+            <button
+              type="button"
+              onClick={onOpenTasks}
+              className="w-full text-left p-4 rounded-xl bg-gradient-to-r from-amber-600 to-amber-700 text-white shadow-md hover:from-amber-700 hover:to-amber-800 active:scale-[0.99] transition cursor-pointer flex items-center justify-between min-h-[56px]"
+            >
+              <div>
+                <div className="text-base font-bold flex items-center gap-2">
+                  <span aria-hidden="true">📋</span>
+                  <span>{t('home.tasksTile')}</span>
+                  {openTaskCount > 0 && (
+                    <span className="px-2 py-0.5 text-xs font-bold bg-white text-amber-900 rounded-full shadow-xs">
+                      {openTaskCount}
+                    </span>
+                  )}
+                </div>
+                <div className="text-xs text-amber-100 mt-0.5">
+                  {t('home.tasksTileDesc')}
+                </div>
+              </div>
+              <span className="text-xl font-bold">→</span>
+            </button>
+          )}
+
           {session?.role === 'camp_lead' && (
             <button
               type="button"
