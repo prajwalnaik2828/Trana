@@ -1,92 +1,156 @@
-import React, { useState } from 'react';
-import StatusBanner from './components/StatusBanner.jsx';
-import PhotoTagPicker from './components/PhotoTagPicker.jsx';
-import StepperInput from './components/StepperInput.jsx';
-import AsOfBadge from './components/AsOfBadge.jsx';
+// src/App.jsx
+// Purpose: Mobile-first field app shell, secure context guard, PWA reload banner, and screen switcher
+// Owner: Person B
 
+import React, { useState, useEffect } from 'react';
+import { registerSW } from 'virtual:pwa-register';
 import Join from './screens/Join.jsx';
 import Home from './screens/Home.jsx';
 import CampReport from './screens/CampReport.jsx';
 import Observation from './screens/Observation.jsx';
-import Tasks from './screens/Tasks.jsx';
-import VerifyTask from './screens/VerifyTask.jsx';
-import MapView from './screens/MapView.jsx';
-import Outbox from './screens/Outbox.jsx';
+import DevPanel from './screens/DevPanel.jsx';
+import { getSession, isStorageAvailable } from './lib/session.js';
+import { startScheduler, stopScheduler } from './sync/scheduler.js';
+import { startGps, stopGps } from './lib/gps.js';
+import { t } from './i18n/index.js';
 
-/**
- * Application Shell: App
- * Responsibility: Client-side screen switching via state (no router library per constraints).
- * Houses persistent header/status banner and screen navigation for field workers.
- * Owner: Person B
- */
 export default function App() {
-  const [currentScreen, setCurrentScreen] = useState('Home');
+  const isSecure = typeof window !== 'undefined' ? window.isSecureContext : true;
+  const initialSession = getSession();
+  const [screen, setScreen] = useState(initialSession ? 'home' : 'join');
+  const [session, setSession] = useState(initialSession);
+  const [needRefresh, setNeedRefresh] = useState(false);
+  const [updateFunction, setUpdateFunction] = useState(null);
+  const [hash, setHash] = useState(() => (typeof window !== 'undefined' ? window.location.hash : ''));
+  const storageOk = isStorageAvailable();
 
-  const screens = {
-    Home: <Home />,
-    Join: <Join />,
-    CampReport: <CampReport />,
-    Observation: <Observation />,
-    Tasks: <Tasks />,
-    VerifyTask: <VerifyTask />,
-    MapView: <MapView />,
-    Outbox: <Outbox />,
+  // PWA Service Worker Registration with prompt
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const update = registerSW({
+        onNeedRefresh() {
+          setNeedRefresh(true);
+        },
+      });
+      setUpdateFunction(() => update);
+    }
+  }, []);
+
+  // Listen to hash changes for #dev panel
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handleHashChange = () => setHash(window.location.hash);
+    window.addEventListener('hashchange', handleHashChange);
+    return () => window.removeEventListener('hashchange', handleHashChange);
+  }, []);
+
+  // Lifecycle: start scheduler and GPS when session exists
+  useEffect(() => {
+    if (session) {
+      startScheduler();
+      startGps();
+    } else {
+      stopScheduler();
+      stopGps();
+    }
+    return () => {
+      stopScheduler();
+      stopGps();
+    };
+  }, [session]);
+
+  // If not a secure context (HTTPS / localhost), show blocking message
+  if (!isSecure) {
+    return (
+      <div className="min-h-screen bg-rose-50 text-rose-900 p-6 flex flex-col items-center justify-center text-center">
+        <div className="max-w-md bg-white p-6 rounded-xl border border-rose-200 shadow-md space-y-4">
+          <div className="text-4xl" aria-hidden="true">🔒</div>
+          <h1 className="text-xl font-bold">{t('app.title')}</h1>
+          <p className="text-base text-gray-700">{t('app.needsHttps')}</p>
+        </div>
+      </div>
+    );
+  }
+
+  const handleJoined = (newSession) => {
+    setSession(newSession);
+    setScreen('home');
   };
 
-  const navItems = [
-    'Home',
-    'Join',
-    'CampReport',
-    'Observation',
-    'Tasks',
-    'VerifyTask',
-    'MapView',
-    'Outbox',
-  ];
+  const handleChangeCode = () => {
+    setSession(null);
+    setScreen('join');
+  };
+
+  const isDevAllowed = import.meta.env.MODE === 'stub' || import.meta.env.DEV;
+  const showDevPanel = isDevAllowed && hash === '#dev';
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900">
-      <header className="bg-sky-700 text-white p-4 shadow">
-        <h1 className="text-xl font-bold tracking-tight">TRANA Field App</h1>
-        <p className="text-xs text-sky-100">Offline-First Disaster Relief Allocation Engine</p>
+    <div className="min-h-screen bg-gray-50 flex flex-col text-gray-900 pb-[env(safe-area-inset-bottom,16px)]">
+      {/* Header */}
+      <header className="bg-sky-800 text-white px-4 py-3 shadow">
+        <div className="max-w-md mx-auto flex items-center justify-between">
+          <div>
+            <h1 className="text-lg font-bold tracking-tight">{t('app.title')}</h1>
+            <p className="text-xs text-sky-200">{t('app.tagline')}</p>
+          </div>
+          {/* Persistent simulated data indicator */}
+          <span className="px-2 py-0.5 text-[11px] font-semibold bg-amber-400 text-amber-950 rounded uppercase tracking-wide">
+            {t('app.simulated')}
+          </span>
+        </div>
       </header>
 
-      <StatusBanner />
-
-      {/* Screen Navigation Selector (state-based, no external router) */}
-      <nav className="p-2 bg-white border-b flex flex-wrap gap-1">
-        {navItems.map((screenName) => (
+      {/* PWA Update Banner */}
+      {needRefresh && (
+        <div className="bg-sky-900 text-white px-4 py-2.5 text-xs flex items-center justify-between">
+          <span>{t('app.updateAvailable')}</span>
           <button
-            key={screenName}
-            onClick={() => setCurrentScreen(screenName)}
-            className={`px-3 py-1 text-xs rounded font-medium transition ${
-              currentScreen === screenName
-                ? 'bg-sky-600 text-white'
-                : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-            }`}
+            type="button"
+            onClick={() => updateFunction && updateFunction(true)}
+            className="px-2.5 py-1 bg-white text-sky-900 font-bold rounded shadow hover:bg-sky-50 transition"
           >
-            {screenName}
+            {t('app.reload')}
           </button>
-        ))}
-      </nav>
+        </div>
+      )}
+
+      {/* Warning if localStorage is unavailable */}
+      {!storageOk && (
+        <div className="bg-amber-100 border-b border-amber-300 text-amber-900 px-4 py-2 text-xs text-center font-medium">
+          {t('app.storageWarning')}
+        </div>
+      )}
 
       {/* Main Screen Content */}
-      <main className="flex-1 p-4 max-w-xl w-full mx-auto space-y-4">
-        {screens[currentScreen]}
+      <main className="flex-1 flex flex-col justify-center py-6 px-4 max-w-md w-full mx-auto">
+        {screen === 'home' && session && (
+          <Home
+            session={session}
+            onChangeCode={handleChangeCode}
+            onOpenCampReport={() => setScreen('camp_report')}
+            onOpenObservation={() => setScreen('observation')}
+          />
+        )}
 
-        {/* Demo component showcase */}
-        <section className="mt-8 pt-4 border-t border-gray-200">
-          <h3 className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">
-            Components Preview
-          </h3>
-          <div className="space-y-2">
-            <PhotoTagPicker />
-            <StepperInput />
-            <div>
-              <AsOfBadge />
-            </div>
-          </div>
-        </section>
+        {screen === 'camp_report' && session && (
+          <CampReport
+            session={session}
+            onBack={() => setScreen('home')}
+          />
+        )}
+
+        {screen === 'observation' && session && (
+          <Observation
+            session={session}
+            onBack={() => setScreen('home')}
+          />
+        )}
+
+        {screen === 'join' && <Join onJoined={handleJoined} />}
+
+        {/* Dev Panel (Only accessible with #dev hash in stub or dev mode) */}
+        {showDevPanel && <DevPanel />}
       </main>
     </div>
   );

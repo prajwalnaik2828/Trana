@@ -1,5 +1,5 @@
-// db/dexie.js
-// Purpose: Dexie IndexedDB database schema setup for outbox events, cached state, and session
+// src/db/dexie.js
+// Purpose: Re-export Dexie database instance
 // Owner: Person B
 
-export const db = {};
+export { db } from './db.js';

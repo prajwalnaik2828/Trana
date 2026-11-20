@@ -1,5 +1,5 @@
-// utils/code.js
-// Purpose: Join code formatting, uppercase normalization, and validation utilities
+// src/utils/code.js
+// Purpose: Re-export code validation utilities
 // Owner: Person B
 
-export const normalizeCode = () => {};
+export { normalizeCode, isPlausibleCode } from '../lib/code.js';
