@@ -8,14 +8,27 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
   const apiTarget = env.TRANA_API_TARGET || 'http://127.0.0.1:8000';
 
-  const hasCert = env.TRANA_CERT_FILE && fs.existsSync(env.TRANA_CERT_FILE);
-  const hasKey = env.TRANA_KEY_FILE && fs.existsSync(env.TRANA_KEY_FILE);
-  const httpsConfig = hasCert && hasKey
-    ? {
-        cert: fs.readFileSync(env.TRANA_CERT_FILE),
-        key: fs.readFileSync(env.TRANA_KEY_FILE),
-      }
-    : undefined;
+  let httpsConfig = undefined;
+  if (
+    env.TRANA_CERT_FILE &&
+    env.TRANA_KEY_FILE &&
+    fs.existsSync(env.TRANA_CERT_FILE) &&
+    fs.existsSync(env.TRANA_KEY_FILE)
+  ) {
+    httpsConfig = {
+      cert: fs.readFileSync(env.TRANA_CERT_FILE),
+      key: fs.readFileSync(env.TRANA_KEY_FILE),
+    };
+  } else {
+    console.warn('HTTPS disabled: cert files not found');
+  }
+
+  const proxyConfig = {
+    '/api': {
+      target: apiTarget,
+      changeOrigin: true,
+    },
+  };
 
   return {
     plugins: [
@@ -27,8 +40,8 @@ export default defineConfig(({ mode }) => {
         filename: 'sw.js',
         registerType: 'autoUpdate',
         manifest: {
-          name: 'TRANA Field App',
-          short_name: 'TRANA Field',
+          name: 'TRANA Field',
+          short_name: 'TRANA',
           description: 'Offline-First Disaster Relief Allocation Field App',
           theme_color: '#0284c7',
           background_color: '#ffffff',
@@ -49,15 +62,18 @@ export default defineConfig(({ mode }) => {
       }),
     ],
     server: {
-      host: '0.0.0.0',
+      host: true,
       port: 5173,
+      strictPort: true,
       https: httpsConfig,
-      proxy: {
-        '/api': {
-          target: apiTarget,
-          changeOrigin: true,
-        },
-      },
+      proxy: proxyConfig,
+    },
+    preview: {
+      host: true,
+      port: 4173,
+      strictPort: true,
+      https: httpsConfig,
+      proxy: proxyConfig,
     },
   };
 });
