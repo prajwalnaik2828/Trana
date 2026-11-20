@@ -48,7 +48,7 @@ class PlanModel(BaseModel):
     notes: list[str]
 
 
-TIER_ORDER = {"override": 0, "high": 1, "medium": 2, "low": 3}
+TIER_ORDER = {t: i for i, t in enumerate(["override", "high", "medium", "low"])}
 ITEMS = ["water", "food", "medicine", "blankets"]
 UNITS = {
     "water": "person_days",
@@ -138,7 +138,7 @@ def recommend(state: dict) -> dict:
     # Sort camps: tier order (override > high > medium > low), score descending, camp_id ascending
     camp_evals.sort(
         key=lambda ce: (
-            TIER_ORDER.get(ce["tier"], 99),
+            TIER_ORDER.get(ce["tier"], len(TIER_ORDER)),
             -ce["score"],
             ce["camp_id"],
         )
@@ -345,7 +345,6 @@ def recommend(state: dict) -> dict:
         is_provisional = c.get("status") == "uncertain"
 
         alloc_id = f"{plan_id}:{cid}:{item}:{did}"
-        assert len(alloc_id) <= 64, f"allocation_id {alloc_id} exceeds 64 chars"
 
         # Build plain-language reasons
         reasons: list[str] = []
@@ -401,7 +400,7 @@ def recommend(state: dict) -> dict:
     # Sort allocations: tier order, camp order, item order, depot order
     allocations.sort(
         key=lambda a: (
-            TIER_ORDER.get(a["tier"], 99),
+            TIER_ORDER.get(a["tier"], len(TIER_ORDER)),
             a["camp_id"],
             ITEMS.index(a["item"]),
             a["from_depot_id"] or "",

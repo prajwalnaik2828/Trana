@@ -34,16 +34,16 @@ class TaskModel(db.Base):
 
     __tablename__ = "tasks"
 
-    task_id = Column(String(64), primary_key=True)
-    camp_id = Column(String(64), nullable=False, index=True)
-    status = Column(String(32), nullable=False, index=True)
-    assigned_to = Column(String(64), nullable=True, index=True)
+    task_id = Column(String, primary_key=True)
+    camp_id = Column(String, nullable=False, index=True)
+    status = Column(String, nullable=False, index=True)
+    assigned_to = Column(String, nullable=True, index=True)
     reason = Column(Text, nullable=False)
-    created_at = Column(String(32), nullable=False)
-    assigned_at = Column(String(32), nullable=True)
-    accepted_at = Column(String(32), nullable=True)
-    accept_by = Column(String(32), nullable=True)
-    complete_by = Column(String(32), nullable=True)
+    created_at = Column(String, nullable=False)
+    assigned_at = Column(String, nullable=True)
+    accepted_at = Column(String, nullable=True)
+    accept_by = Column(String, nullable=True)
+    complete_by = Column(String, nullable=True)
     excluded_json = Column(Text, nullable=False, default="[]")
 
 

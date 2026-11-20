@@ -30,7 +30,7 @@ def source_trust(event: dict) -> float:
 
 def half_life(type: str) -> float:
     """Return freshness half-life in scenario minutes for event type."""
-    return float(settings.FRESHNESS_HALF_LIFE_MIN.get(type, 8))
+    return float(settings.FRESHNESS_HALF_LIFE_MIN.get(type, 0))
 
 
 def freshness(type: str, age_min: float) -> float:
@@ -112,6 +112,7 @@ def compute_confidences(events: list[dict], now: datetime) -> ConfidenceDict:
     PURE function: does not access database, does not mutate events.
     """
     results = ConfidenceDict()
+    conflicted_camps: set[str] = set()
 
     # 1. Identify camps and confirmed verification reports
     camps: set[str] = set()
@@ -205,9 +206,10 @@ def compute_confidences(events: list[dict], now: datetime) -> ConfidenceDict:
         agreed = False
         conflicted = False
 
-        # Confirmed verification report counts as one agreeing independent source
+        # Confirmed verification report counts as one agreeing independent source and resolves conflict
         if is_camp_scoped and camp_id in confirmed_reports:
             agreed = True
+            conflicted = False
 
         # Check other candidate events
         p1 = fact_ev.get("payload", {})
@@ -293,6 +295,10 @@ def compute_confidences(events: list[dict], now: datetime) -> ConfidenceDict:
                     else:
                         conflicted = True
 
+        # Confirmed verification report resolves any author conflicts
+        if is_camp_scoped and camp_id in confirmed_reports:
+            conflicted = False
+
         # Conflict wins, no agree multiplier
         if conflicted:
             corroboration = float(settings.CORROBORATION_CONFLICT_MULTIPLIER)
@@ -320,11 +326,45 @@ def compute_confidences(events: list[dict], now: datetime) -> ConfidenceDict:
             "conflicted": conflicted,
             "effective_time": to_iso_z(eff_time),
         }
+        if conflicted and is_camp_scoped and camp_id:
+            conflicted_camps.add(camp_id)
+
         results[(ev_type, *key)] = res_item
         if key not in results:
             results[key] = res_item
 
+    results.conflicted_camps = conflicted_camps
     return results
+
+
+def find_conflicted_camps(
+    confidences: ConfidenceDict | dict,
+    camps: set[str] | list[str] | None = None,
+) -> set[str]:
+    """Expose the set of camps with a conflicted latest fact."""
+    if hasattr(confidences, "conflicted_camps"):
+        c_set = set(confidences.conflicted_camps)
+        if camps is not None:
+            return c_set.intersection(camps)
+        return c_set
+
+    conflicted: set[str] = set()
+    for k, item in confidences.items():
+        if not isinstance(item, dict) or not item.get("conflicted"):
+            continue
+        ev_type = item.get("type")
+        key = item.get("key")
+        if not key:
+            continue
+        camp_id = key[0]
+        if camps is not None and camp_id not in camps:
+            continue
+        if ev_type in ("camp_status", "shortage_request"):
+            conflicted.add(camp_id)
+        elif ev_type == "stock_report":
+            if camps is None or camp_id in camps:
+                conflicted.add(camp_id)
+    return conflicted
 
 
 def derive_events_from_verification(

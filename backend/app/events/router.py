@@ -3,6 +3,7 @@ Owner: Person A.
 """
 
 import asyncio
+from http import HTTPStatus
 from typing import Any
 
 from fastapi import APIRouter, Depends, Query, Request
@@ -67,7 +68,7 @@ def get_state_events(
 
     if effective_limit < 1 or effective_limit > settings.STATE_EVENTS_MAX_LIMIT:
         raise ApiError(
-            422,
+            HTTPStatus.UNPROCESSABLE_ENTITY,
             "validation_error",
             f"limit must be between 1 and {settings.STATE_EVENTS_MAX_LIMIT}",
         )
@@ -79,7 +80,7 @@ def get_state_events(
             cursor_int = int(since)
         except ValueError:
             raise ApiError(
-                422,
+                HTTPStatus.UNPROCESSABLE_ENTITY,
                 "validation_error",
                 f"Invalid 'since' cursor: must be an integer string, got '{since}'",
             )

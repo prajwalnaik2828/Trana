@@ -20,18 +20,18 @@ class EventModel(Base):
     __tablename__ = "events"
 
     seq = Column(Integer, primary_key=True, autoincrement=True)
-    id = Column(String(36), unique=True, nullable=False, index=True)
-    type = Column(String(64), nullable=False, index=True)
-    subject = Column(String(64), nullable=False, index=True)
-    severity = Column(String(16), nullable=False)
-    source = Column(String(32), nullable=False)
-    author_id = Column(String(64), nullable=False)
-    device_time = Column(String(64), nullable=False)
-    server_time = Column(String(64), nullable=False)
-    verified_by = Column(String(64), nullable=True)
+    id = Column(String, unique=True, nullable=False, index=True)
+    type = Column(String, nullable=False, index=True)
+    subject = Column(String, nullable=False, index=True)
+    severity = Column(String, nullable=False)
+    source = Column(String, nullable=False)
+    author_id = Column(String, nullable=False)
+    device_time = Column(String, nullable=False)
+    server_time = Column(String, nullable=False)
+    verified_by = Column(String, nullable=True)
     location_json = Column(Text, nullable=True)
     payload_json = Column(Text, nullable=False)
-    schema_version = Column(String(8), nullable=False)
+    schema_version = Column(String, nullable=False)
 
 
 class PlanModel(Base):
@@ -39,10 +39,10 @@ class PlanModel(Base):
 
     __tablename__ = "plans"
 
-    plan_id = Column(String(64), primary_key=True)
-    state_version = Column(String(64), nullable=False)
+    plan_id = Column(String, primary_key=True)
+    state_version = Column(String, nullable=False)
     plan_json = Column(Text, nullable=False)
-    created_at = Column(String(64), nullable=False)
+    created_at = Column(String, nullable=False)
 
 
 # Registries

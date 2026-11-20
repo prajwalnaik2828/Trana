@@ -103,6 +103,10 @@ STATE_EVENTS_DEFAULT_LIMIT = 200
 STATE_EVENTS_MAX_LIMIT = 500
 SSE_KEEPALIVE_SECONDS = 15
 
+# State version hash prefix length and physical constants
+STATE_VERSION_LENGTH = 12
+EARTH_RADIUS_KM = 6371.0
+
 # Join codes mapping code to identity (DEMO ASSUMPTION, SIMULATED)
 JOIN_CODES = {
     "CAMP-A1": {

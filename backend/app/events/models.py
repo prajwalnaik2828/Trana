@@ -29,7 +29,7 @@ def to_iso_z(dt: datetime) -> str:
     dt_utc = dt.astimezone(timezone.utc)
     iso = dt_utc.isoformat()
     if iso.endswith("+00:00"):
-        return iso[:-6] + "Z"
+        return iso.removesuffix("+00:00") + "Z"
     if not iso.endswith("Z"):
         return iso + "Z"
     return iso
@@ -66,7 +66,9 @@ def age_minutes(now: datetime, t: datetime) -> float:
 
 def haversine_km(lat1: float, lng1: float, lat2: float, lng2: float) -> float:
     """Great-circle distance between two points in kilometers."""
-    r = 6371.0
+    from app import settings
+
+    r = settings.EARTH_RADIUS_KM
     dlat = math.radians(lat2 - lat1)
     dlng = math.radians(lng2 - lng1)
     a = (

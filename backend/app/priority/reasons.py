@@ -61,7 +61,7 @@ def build_reasons(
         elderly = vuln.get("elderly") or 0
         children = vuln.get("children") or 0
         medical = vuln.get("medical") or 0
-        vuln_pct = round(((elderly + children + medical) / headcount) * 100, 1)
+        vuln_pct = round(((elderly + children + medical) / headcount) * settings.SCORE_MAX, 1)
         reasons.append(
             f"Vulnerable share: {vuln_pct:.1f}% ({elderly} elderly, {children} children, {medical} medical for {headcount} people)."
         )

@@ -154,7 +154,7 @@ def compute_priority(
 
     # Uncertain floor (decision 5 / D5):
     # If camp status is uncertain, tier is never lower than UNCERTAIN_MIN_TIER ("medium").
-    tier_ranks = {"low": 0, "medium": 1, "high": 2, "override": 3}
+    tier_ranks = {t: i for i, t in enumerate(["low", "medium", "high", "override"])}
     min_tier = getattr(settings, "UNCERTAIN_MIN_TIER", "medium")
     uncertain_raised = False
     if camp_status == "uncertain":

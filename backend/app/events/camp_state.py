@@ -10,8 +10,10 @@ import json
 from typing import Any, Callable
 
 from app.events.models import observation_time, parse_time, to_iso_z
+from app import settings
 from app.priority.engine import compute_priority
-from app.trust.confidence import band_for, compute_confidences
+from app.trust.confidence import band_for, compute_confidences, find_conflicted_camps
+from app.trust.duplicates import find_possible_duplicates
 from app.trust.silence import is_silent, silence_reference_time
 
 # Non-pure state decorators registry
@@ -257,6 +259,9 @@ def camp_state(events: list[dict], now: datetime | None = None) -> dict:
     camps_list = []
     internal: dict[str, dict] = {}
 
+    duplicate_camps = find_possible_duplicates(sorted_events, now)
+    conflicted_camps = find_conflicted_camps(confidences, set(camps_meta.keys()))
+
     for camp_id, meta in camps_meta.items():
         # camp_status fact
         status_info = camp_statuses.get(camp_id)
@@ -410,6 +415,10 @@ def camp_state(events: list[dict], now: datetime | None = None) -> dict:
             flags.append("silent")
         if status_band == "uncertain":
             flags.append("provisional")
+        if camp_id in duplicate_camps:
+            flags.append("possible_duplicate")
+        if camp_id in conflicted_camps:
+            flags.append("conflicting_reports")
 
         camp_obj = {
             "camp_id": camp_id,
@@ -461,11 +470,11 @@ def camp_state(events: list[dict], now: datetime | None = None) -> dict:
             # Subtract allocations parsed to this depot whose first_event_time > obs
             subtracted = 0
             for alloc_id, ev_list in allocations_by_id.items():
-                parts = alloc_id.split(":", 3)
-                d_id = parts[3] if len(parts) == 4 else None
+                parts = alloc_id.split(":")
+                d_id = parts[-1] if len(parts) >= 2 else None
                 i_name = (
-                    parts[2]
-                    if len(parts) == 4
+                    parts[-2]
+                    if len(parts) >= 2
                     else ev_list[-1].get("payload", {}).get("item")
                 )
                 first_t = observation_time(ev_list[0])
@@ -478,7 +487,6 @@ def camp_state(events: list[dict], now: datetime | None = None) -> dict:
                 "quantity": available,
                 "unit": unit,
                 "days_left": None,
-                "as_of": to_iso_z(obs),
             }
         depots_list.append(
             {
@@ -529,7 +537,9 @@ def camp_state(events: list[dict], now: datetime | None = None) -> dict:
         sort_keys=True,
         separators=(",", ":"),
     )
-    state_version = hashlib.sha1(canonical_json.encode("utf-8")).hexdigest()[:12]
+    state_version = hashlib.sha1(canonical_json.encode("utf-8")).hexdigest()[
+        : settings.STATE_VERSION_LENGTH
+    ]
 
     res = {
         "as_of": to_iso_z(now),

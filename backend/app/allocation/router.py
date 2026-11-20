@@ -2,6 +2,7 @@
 Owner: Person A.
 """
 
+from http import HTTPStatus
 import json
 from typing import Any
 import uuid
@@ -75,7 +76,7 @@ def approve_plan(
     stored = session.query(SqlPlanModel).filter_by(plan_id=body.plan_id).first()
     if not stored:
         raise ApiError(
-            status=404,
+            status=HTTPStatus.NOT_FOUND,
             code="not_found",
             message=f"Plan '{body.plan_id}' not found",
         )
@@ -88,7 +89,7 @@ def approve_plan(
     }
     if body.approved_by not in coord_user_ids:
         raise ApiError(
-            status=422,
+            status=HTTPStatus.UNPROCESSABLE_ENTITY,
             code="validation_error",
             message=f"approved_by must be a coordinator user_id, got '{body.approved_by}'",
         )
@@ -98,7 +99,7 @@ def approve_plan(
     curr_version = curr_st["state_version"]
     if stored.state_version != curr_version:
         raise ApiError(
-            status=409,
+            status=HTTPStatus.CONFLICT,
             code="plan_out_of_date",
             message="Plan inputs changed since plan was generated",
             details={
