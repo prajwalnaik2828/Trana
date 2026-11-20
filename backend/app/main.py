@@ -20,6 +20,7 @@ import app.events.validation  # noqa: F401
 import app.events.camp_state  # noqa: F401
 import app.events.stream  # noqa: F401
 import app.trust.confidence  # noqa: F401
+import app.trust.silence  # noqa: F401
 import app.sync.service  # noqa: F401
 import app.tasks.service  # noqa: F401
 
@@ -35,7 +36,33 @@ from app.simulate.router import router as simulate_router
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     db.init_db()
-    yield
+
+    scheduler = None
+    if os.getenv("TRANA_DISABLE_SCHEDULER") != "1":
+        from apscheduler.schedulers.background import BackgroundScheduler
+        from app import settings
+        from app.trust.silence import silence_tick
+
+        interval_sec = float(settings.SILENCE_CHECK_INTERVAL_MIN) * float(
+            settings.SCENARIO_MINUTE_SECONDS
+        )
+        scheduler = BackgroundScheduler()
+        scheduler.add_job(
+            silence_tick,
+            "interval",
+            seconds=interval_sec,
+            max_instances=1,
+            coalesce=True,
+        )
+        scheduler.start()
+
+    app.state.scheduler = scheduler
+
+    try:
+        yield
+    finally:
+        if scheduler is not None and scheduler.running:
+            scheduler.shutdown(wait=False)
 
 
 app = FastAPI(title="TRANA API", version="1.0.0", lifespan=lifespan)

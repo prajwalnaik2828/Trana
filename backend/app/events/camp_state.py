@@ -10,6 +10,7 @@ from typing import Any, Callable
 
 from app.events.models import observation_time, parse_time, to_iso_z
 from app.trust.confidence import band_for, compute_confidences
+from app.trust.silence import is_silent, silence_reference_time
 
 # Non-pure state decorators registry
 STATE_DECORATORS: list[Callable] = []
@@ -136,6 +137,7 @@ def camp_state(events: list[dict], now: datetime | None = None) -> dict:
                         payload.get("access_difficulty", 0.0)
                     ),
                     "capacity": payload.get("capacity"),
+                    "registered_at": observation_time(ev),
                 }
             elif kind == "depot":
                 depots_meta[subject] = {
@@ -295,10 +297,7 @@ def camp_state(events: list[dict], now: datetime | None = None) -> dict:
 
         status_band = band_for(camp_conf)
 
-        # Unreachable rule (Task 5):
-        # if the camp's latest verification_report has outcome "unreachable"
-        # and no later camp-originated fact exists (a non-verification event about the camp with observation time later than that report and verified_by null),
-        # force the camp status to "uncertain" regardless of confidence.
+        # Verification reports for this camp
         vr_events_for_camp = [
             ev
             for ev in sorted_events
@@ -308,6 +307,25 @@ def camp_state(events: list[dict], now: datetime | None = None) -> dict:
                 or ev.get("payload", {}).get("camp_id") == camp_id
             )
         ]
+
+        # Silence check (Phase 6):
+        # Report-bearing events: camp_status, stock_report, shortage_request, verification_report
+        report_obs_times = list(obs_times)
+        for vr in vr_events_for_camp:
+            report_obs_times.append(observation_time(vr))
+
+        camp_facts_last_report = max(report_obs_times) if report_obs_times else None
+        reg_time = meta.get("registered_at", now)
+        ref_time = silence_reference_time(camp_facts_last_report, reg_time)
+        silent = is_silent(ref_time, now)
+
+        if silent:
+            status_band = "uncertain"
+
+        # Unreachable rule (Task 5):
+        # if the camp's latest verification_report has outcome "unreachable"
+        # and no later camp-originated fact exists (a non-verification event about the camp with observation time later than that report and verified_by null),
+        # force the camp status to "uncertain" regardless of confidence.
         if vr_events_for_camp:
             latest_vr = max(vr_events_for_camp, key=observation_time)
             if latest_vr.get("payload", {}).get("outcome") == "unreachable":
@@ -322,6 +340,12 @@ def camp_state(events: list[dict], now: datetime | None = None) -> dict:
                 if not has_later_camp_fact:
                     status_band = "uncertain"
 
+        flags: list[str] = []
+        if silent:
+            flags.append("silent")
+        if status_band == "uncertain":
+            flags.append("provisional")
+
         camp_obj = {
             "camp_id": camp_id,
             "name": meta["name"],
@@ -335,8 +359,8 @@ def camp_state(events: list[dict], now: datetime | None = None) -> dict:
             "status": status_band,
             "confidence": round(camp_conf, 3),
             "last_report_at": last_rep,
-            "silent": False,
-            "flags": [],
+            "silent": silent,
+            "flags": flags,
             "open_task_id": None,
             "priority": {
                 "tier": "low",
