@@ -1,0 +1,17 @@
+node_modules
+dist
+.venv
+__pycache__
+*.pyc
+.pytest_cache
+.env
+*.log
+backend/data/*.db
+backend/data/*.sqlite
+backend/data/photos/
+web/*/public/tiles/
+# OS and IDE files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
