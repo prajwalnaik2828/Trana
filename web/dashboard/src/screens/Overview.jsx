@@ -26,13 +26,26 @@ export default function Overview({
   roadsState = [],
   tasks = [],
   events = [],
+  asOf = null,
   selectedCamp = null,
   onSelectCamp,
   lastEventTime = null,
   onNavigateToScreen,
 }) {
-  const [activeRoutePath, setActiveRoutePath] = useState(null);
+  const [activeRoute, setActiveRoute] = useState(null);
   const [isEventsCollapsed, setIsEventsCollapsed] = useState(false);
+  const [visibleLayers, setVisibleLayers] = useState(
+    () => new Set(['Roads', 'Camps', 'Depots', 'Volunteers', 'Routes', 'Tasks'])
+  );
+
+  const toggleLayer = (layer) => {
+    setVisibleLayers((prev) => {
+      const next = new Set(prev);
+      if (next.has(layer)) next.delete(layer);
+      else next.add(layer);
+      return next;
+    });
+  };
 
   // Fallback to sample fixtures if camps or depots are empty (e.g. before replay starts)
   const effectiveCamps = useMemo(() => {
@@ -172,19 +185,31 @@ export default function Overview({
         <div className="xl:col-span-7 bg-white rounded-2xl shadow-sm relative overflow-hidden flex flex-col border border-[#E3DACB] h-[690px]">
           {/* Top Layer Toggles Floating Inside Map */}
           <div className="absolute top-4 left-4 right-4 z-20 flex items-center justify-between pointer-events-none">
-            <div className="flex items-center gap-1.5 p-1 bg-white/95 backdrop-blur rounded-lg shadow-sm border border-[#E3DACB] pointer-events-auto">
-              {['Roads', 'Camps', 'Depots', 'Volunteers'].map((layer) => (
-                <button
-                  key={layer}
-                  type="button"
-                  className="flex items-center gap-1 px-2.5 py-1 rounded text-[11px] font-semibold bg-[#102d69] text-white shadow-sm"
-                >
-                  <svg className="w-3.5 h-3.5 text-[#ffddb3]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M5 13l4 4L19 7" />
-                  </svg>
-                  <span>{layer}</span>
-                </button>
-              ))}
+            <div className="flex flex-wrap items-center gap-1.5 p-1 bg-white/95 backdrop-blur rounded-lg shadow-sm border border-[#E3DACB] pointer-events-auto">
+              {['Roads', 'Camps', 'Depots', 'Volunteers', 'Routes', 'Tasks'].map((layer) => {
+                const isVisible = visibleLayers.has(layer);
+                return (
+                  <button
+                    key={layer}
+                    type="button"
+                    onClick={() => toggleLayer(layer)}
+                    className={`flex items-center gap-1 px-2.5 py-1 rounded text-[11px] font-semibold transition-colors ${
+                      isVisible
+                        ? 'bg-[#102d69] text-white shadow-sm'
+                        : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200'
+                    }`}
+                  >
+                    {isVisible ? (
+                      <svg className="w-3.5 h-3.5 text-[#ffddb3]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M5 13l4 4L19 7" />
+                      </svg>
+                    ) : (
+                      <span className="w-3.5 h-3.5 border border-slate-400 rounded-sm inline-block" />
+                    )}
+                    <span>{layer}</span>
+                  </button>
+                );
+              })}
             </div>
           </div>
 
@@ -196,13 +221,15 @@ export default function Overview({
               roadsState={roadsState}
               tasks={tasks}
               events={events}
+              asOf={asOf}
+              visibleLayers={visibleLayers}
               selectedCampId={selectedCamp?.camp_id}
               onSelectCamp={onSelectCamp}
-              activeRoutePath={activeRoutePath}
+              activeRoute={activeRoute}
             />
 
             {/* Floating Map Legend (Bottom-Left) */}
-            <div className="absolute bottom-4 left-4 z-20 p-3 bg-white/95 backdrop-blur rounded-xl shadow-md border border-[#E3DACB] text-xs space-y-2 pointer-events-auto max-w-[240px]">
+            <div className="absolute bottom-4 left-4 z-20 p-3 bg-white/95 backdrop-blur rounded-xl shadow-md border border-[#E3DACB] text-xs space-y-2 pointer-events-auto max-w-[260px]">
               <span className="font-bold text-[#1e1b16] text-[11px] uppercase tracking-wider block">
                 {t('legend.title', 'Map Legend')}
               </span>
@@ -238,28 +265,28 @@ export default function Overview({
                     <span className="w-2 h-2 rounded-full bg-[#1E8E4E]" /> Confirmed
                   </span>
                   <span className="flex items-center gap-1 text-[#6B4FBB]">
-                    <span className="w-2.5 h-2.5 rounded border border-dashed border-[#6B4FBB] flex items-center justify-center text-[8px] font-bold">?</span> Uncertain
+                    <span className="w-2.5 h-2.5 rounded border border-dashed border-[#6B4FBB] flex items-center justify-center text-[8px] font-bold">?</span> Uncertain (pulsing)
                   </span>
                 </div>
               </div>
 
-              {/* Roads */}
+              {/* Roads State (Never color alone) */}
               <div className="space-y-1">
                 <span className="text-[10px] uppercase font-bold text-[#757781] block">
-                  {t('legend.roads', 'Road Network')}
+                  {t('legend.roads', 'Road State')}
                 </span>
-                <div className="grid grid-cols-2 gap-x-2 gap-y-1 text-[11px]">
-                  <span className="flex items-center gap-1 text-[#1e1b16]">
-                    <span className="w-3.5 h-0.5 bg-[#10b981]" /> Open
+                <div className="grid grid-cols-1 gap-y-1 text-[11px]">
+                  <span className="flex items-center gap-1.5 text-[#1e1b16]">
+                    <span className="w-4 h-1 bg-[#475569] rounded shrink-0" /> Open (solid blue-grey)
                   </span>
-                  <span className="flex items-center gap-1 text-[#1e1b16]">
-                    <span className="w-3.5 h-0.5 border-t border-dashed border-[#C62828]" /> Blocked
+                  <span className="flex items-center gap-1.5 text-[#1e1b16]">
+                    <span className="w-4 h-0.5 border-t-2 border-dashed border-[#ea580c] shrink-0" /> Unconfirmed closure (orange dashed)
                   </span>
-                  <span className="flex items-center gap-1 text-[#1e1b16]">
-                    <span className="w-3.5 h-1 bg-[#1E88E5] border border-[#C62828]" /> Flooded
+                  <span className="flex items-center gap-1.5 text-[#1e1b16]">
+                    <span className="w-4 h-1 bg-[#dc2626] rounded shrink-0" /> Confirmed closed (red solid)
                   </span>
-                  <span className="flex items-center gap-1 text-[#1e1b16]">
-                    <span className="w-3.5 h-0.5 border-t border-dotted border-[#8A857D]" /> Unknown
+                  <span className="flex items-center gap-1.5 text-[#1e1b16]">
+                    <span className="w-4 h-0.5 border-t-2 border-dashed border-[#94a3b8] shrink-0" /> Unknown (grey dashed)
                   </span>
                 </div>
               </div>
@@ -426,7 +453,7 @@ export default function Overview({
         depots={depots}
         tasks={tasks}
         onClose={() => onSelectCamp(null)}
-        onRouteLoaded={(path) => setActiveRoutePath(path)}
+        onRouteLoaded={(route) => setActiveRoute(route)}
         onNavigateToPlan={() => onNavigateToScreen && onNavigateToScreen('Plan')}
       />
     </div>

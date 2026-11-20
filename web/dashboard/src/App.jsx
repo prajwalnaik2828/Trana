@@ -361,6 +361,7 @@ export default function App() {
               roadsState={roads}
               tasks={tasks}
               events={events}
+              asOf={asOf}
               selectedCamp={selectedCamp}
               onSelectCamp={(c) => setSelectedCampId(c ? c.camp_id : null)}
               lastEventTime={lastEventTime}

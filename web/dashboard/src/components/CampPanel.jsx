@@ -64,7 +64,7 @@ export default function CampPanel({
     try {
       const res = await getRoute(fromDepot, toCamp);
       setRouteResult(res);
-      if (onRouteLoaded) onRouteLoaded(res?.ok ? res.path : null);
+      if (onRouteLoaded) onRouteLoaded(res?.ok ? res : null);
     } catch {
       setRouteResult(null);
       if (onRouteLoaded) onRouteLoaded(null);
