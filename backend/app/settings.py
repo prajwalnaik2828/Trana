@@ -103,6 +103,10 @@ STATE_EVENTS_DEFAULT_LIMIT = 200
 STATE_EVENTS_MAX_LIMIT = 500
 SSE_KEEPALIVE_SECONDS = 15
 
+# State version hash prefix length and physical constants
+STATE_VERSION_LENGTH = 12
+EARTH_RADIUS_KM = 6371.0
+
 # Join codes mapping code to identity (DEMO ASSUMPTION, SIMULATED)
 JOIN_CODES = {
     "CAMP-A1": {
@@ -181,5 +185,3 @@ ROUTE_UNCONFIRMED_CLOSURE_PENALTY_MIN = 20
 ROUTE_UNKNOWN_ROAD_PENALTY_MIN = 60
 MINUTES_PER_HOUR = 60
 
-# Baseline comparison metrics
-# Simulation parameters
