@@ -1,19 +1,18 @@
 /**
  * MapPanel Component.
- * MapLibre visualization showing camps, depots, roads, vehicles, tasks, and volunteer locations.
+ * MapLibre visualization showing camps, depots, roads, closures, active route, vehicles, and tasks.
  * Owner: Person C (Command).
  */
 
 import React, { useEffect, useRef } from 'react';
 import maplibregl from 'maplibre-gl';
+import 'maplibre-gl/dist/maplibre-gl.css';
 import { buildMapStyle } from '../map/mapStyle.js';
 import roadsGeojsonRaw from '../../../../scenario/roads.geojson?raw';
 import vehiclesData from '../../../../scenario/vehicles.json';
 import { ageText } from '../api/client.js';
 
-// TODO(decision): Age comparison uses real minutes as fallback since scenario minute conversion is not known inside browser client.
 const VOLUNTEER_STALE_MIN = 15;
-
 const roadsGeojson = JSON.parse(roadsGeojsonRaw);
 
 export default function MapPanel({
@@ -24,53 +23,120 @@ export default function MapPanel({
   events = [],
   selectedCampId = null,
   onSelectCamp,
+  activeRoutePath = null,
 }) {
   const mapContainerRef = useRef(null);
   const mapRef = useRef(null);
   const markersRef = useRef([]);
 
-  // Initialize Map
+  // Initialize MapLibre
   useEffect(() => {
-    if (!mapContainerRef.current) return;
+    if (mapRef.current || !mapContainerRef.current) return;
 
     const map = new maplibregl.Map({
       container: mapContainerRef.current,
       style: buildMapStyle(),
       center: [74.86, 12.92],
       zoom: 11,
-      attributionControl: true,
+      attributionControl: false,
     });
 
+    map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
     mapRef.current = map;
 
     map.on('load', () => {
-      // Add Roads GeoJSON Source and Layer
+      // 1. Roads GeoJSON Source
       if (!map.getSource('roads-source')) {
         map.addSource('roads-source', {
           type: 'geojson',
           data: roadsGeojson,
         });
 
+        // Layer: Passable / open roads (solid green)
         map.addLayer({
-          id: 'roads-line',
+          id: 'roads-passable',
           type: 'line',
           source: 'roads-source',
-          layout: {
-            'line-join': 'round',
-            'line-cap': 'round',
+          filter: ['==', ['get', 'overlay_type'], 'passable'],
+          layout: { 'line-join': 'round', 'line-cap': 'round' },
+          paint: {
+            'line-width': 3.5,
+            'line-color': '#10b981',
           },
+        });
+
+        // Layer: Confirmed closed roads (solid red)
+        map.addLayer({
+          id: 'roads-confirmed-closed',
+          type: 'line',
+          source: 'roads-source',
+          filter: ['==', ['get', 'overlay_type'], 'confirmed_closed'],
+          layout: { 'line-join': 'round', 'line-cap': 'round' },
+          paint: {
+            'line-width': 4.5,
+            'line-color': '#ef4444',
+          },
+        });
+
+        // Layer: Unconfirmed closure (dashed orange)
+        map.addLayer({
+          id: 'roads-unconfirmed-closure',
+          type: 'line',
+          source: 'roads-source',
+          filter: ['==', ['get', 'overlay_type'], 'unconfirmed_closure'],
+          layout: { 'line-join': 'round', 'line-cap': 'round' },
           paint: {
             'line-width': 4,
-            'line-color': [
-              'case',
-              ['==', ['get', 'road_status'], 'blocked'],
-              '#ef4444',
-              ['==', ['get', 'road_status'], 'flooded'],
-              '#f59e0b',
-              ['==', ['get', 'road_status'], 'passable'],
-              '#10b981',
-              '#64748b', // unknown
-            ],
+            'line-color': '#f59e0b',
+            'line-dasharray': [2, 2],
+          },
+        });
+
+        // Layer: Unknown road status (dashed grey)
+        map.addLayer({
+          id: 'roads-unknown',
+          type: 'line',
+          source: 'roads-source',
+          filter: ['==', ['get', 'overlay_type'], 'unknown'],
+          layout: { 'line-join': 'round', 'line-cap': 'round' },
+          paint: {
+            'line-width': 3,
+            'line-color': '#94a3b8',
+            'line-dasharray': [2, 2],
+          },
+        });
+      }
+
+      // 2. Active Route Source and Layers
+      if (!map.getSource('route-source')) {
+        map.addSource('route-source', {
+          type: 'geojson',
+          data: {
+            type: 'FeatureCollection',
+            features: [],
+          },
+        });
+
+        map.addLayer({
+          id: 'route-casing',
+          type: 'line',
+          source: 'route-source',
+          layout: { 'line-join': 'round', 'line-cap': 'round' },
+          paint: {
+            'line-width': 8,
+            'line-color': '#0284c7',
+            'line-opacity': 0.6,
+          },
+        });
+
+        map.addLayer({
+          id: 'route-line',
+          type: 'line',
+          source: 'route-source',
+          layout: { 'line-join': 'round', 'line-cap': 'round' },
+          paint: {
+            'line-width': 4.5,
+            'line-color': '#38bdf8',
           },
         });
       }
@@ -97,25 +163,41 @@ export default function MapPanel({
     };
   }, []);
 
-  // Update Road colors when roadsState changes
+  // Update Road Closure Overlay when roadsState changes
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !map.isStyleLoaded() || !map.getSource('roads-source')) return;
 
-    // Build map of road_id -> status
-    const statusMap = {};
+    const roadMap = {};
     roadsState.forEach((r) => {
-      statusMap[r.road_id] = r.status;
+      roadMap[r.road_id] = r;
     });
 
     const updatedFeatures = roadsGeojson.features.map((f) => {
       const rid = f.properties.road_id;
-      const status = statusMap[rid] || 'unknown';
+      const rInfo = roadMap[rid];
+
+      let overlayType = 'unknown';
+      if (rInfo) {
+        const st = (rInfo.status || 'unknown').toLowerCase();
+        const band = (rInfo.band || 'uncertain').toLowerCase();
+
+        if ((st === 'blocked' || st === 'flooded') && band === 'confirmed') {
+          overlayType = 'confirmed_closed';
+        } else if ((st === 'blocked' || st === 'flooded') && band === 'unconfirmed') {
+          overlayType = 'unconfirmed_closure';
+        } else if (st === 'open' || st === 'passable') {
+          overlayType = 'passable';
+        } else {
+          overlayType = 'unknown';
+        }
+      }
+
       return {
         ...f,
         properties: {
           ...f.properties,
-          road_status: status,
+          overlay_type: overlayType,
         },
       };
     });
@@ -126,45 +208,51 @@ export default function MapPanel({
     });
   }, [roadsState]);
 
+  // Update Active Route Line when activeRoutePath changes
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !map.isStyleLoaded() || !map.getSource('route-source')) return;
+
+    if (activeRoutePath && activeRoutePath.coordinates) {
+      map.getSource('route-source').setData({
+        type: 'Feature',
+        geometry: activeRoutePath,
+        properties: {},
+      });
+    } else {
+      map.getSource('route-source').setData({
+        type: 'FeatureCollection',
+        features: [],
+      });
+    }
+  }, [activeRoutePath]);
+
   // Update HTML Markers (Camps, Depots, Vehicles, Tasks, Volunteers)
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
 
-    // Clear previous markers
     markersRef.current.forEach((m) => m.remove());
     markersRef.current = [];
 
     // 1. Camps Markers
     camps.forEach((c) => {
       if (!c.location) return;
-      const isSelected = c.camp_id === selectedCampId;
       const el = document.createElement('div');
-      el.className = 'cursor-pointer group flex flex-col items-center';
+      const isSelected = selectedCampId === c.camp_id;
 
-      let bg = 'bg-emerald-500';
-      let border = 'border-emerald-200';
-      if (c.status === 'unconfirmed') {
-        bg = 'bg-amber-500';
-        border = 'border-amber-200';
-      } else if (c.status === 'uncertain') {
-        bg = 'bg-rose-500';
-        border = 'border-rose-200';
-      }
+      let confColor = 'bg-rose-500';
+      if (c.confidence >= 0.7) confColor = 'bg-emerald-500';
+      else if (c.confidence >= 0.4) confColor = 'bg-amber-500';
 
       const ring = c.silent ? 'ring-4 ring-rose-500 animate-pulse' : '';
-      const selectedBorder = isSelected ? 'border-4 border-white scale-110 shadow-lg' : 'border-2';
+      const selectedRing = isSelected ? 'ring-4 ring-blue-400 scale-110' : '';
 
+      el.className = `relative flex items-center justify-center w-8 h-8 rounded-full bg-slate-900 border-2 border-slate-100 shadow-md cursor-pointer transition-transform ${ring} ${selectedRing}`;
       el.innerHTML = `
-        <div class="relative">
-          <div class="w-7 h-7 rounded-full ${bg} ${border} ${selectedBorder} ${ring} flex items-center justify-center text-white text-xs font-bold shadow">
-            ⛺
-          </div>
-          ${c.silent ? '<span class="absolute -top-3 -right-2 bg-rose-600 text-white text-[9px] font-extrabold px-1 rounded">SILENT</span>' : ''}
-        </div>
-        <div class="mt-1 px-1.5 py-0.5 rounded bg-slate-900/90 text-white text-[10px] font-medium border border-slate-700 whitespace-nowrap shadow">
-          ${c.name || c.camp_id} (${c.status || 'unknown'})
-        </div>
+        <span class="text-xs font-bold text-white">${c.name ? c.name.charAt(c.name.length - 1) : 'C'}</span>
+        <span class="absolute -bottom-1 -right-1 w-3 h-3 rounded-full border-2 border-slate-900 ${confColor}"></span>
+        ${c.silent ? '<span class="absolute -top-3 -right-2 bg-rose-600 text-white text-[9px] font-extrabold px-1 rounded">SILENT</span>' : ''}
       `;
 
       el.addEventListener('click', (e) => {
@@ -183,15 +271,9 @@ export default function MapPanel({
     depots.forEach((d) => {
       if (!d.location) return;
       const el = document.createElement('div');
-      el.className = 'flex flex-col items-center pointer-events-none';
-      el.innerHTML = `
-        <div class="w-7 h-7 rotate-45 bg-blue-600 border-2 border-blue-200 flex items-center justify-center text-white shadow-md">
-          <span class="-rotate-45 text-xs font-bold">🏢</span>
-        </div>
-        <div class="mt-1 px-1.5 py-0.5 rounded bg-slate-900/90 text-blue-200 text-[10px] font-semibold border border-blue-900 whitespace-nowrap">
-          ${d.name || d.depot_id}
-        </div>
-      `;
+      el.className = 'flex items-center justify-center w-7 h-7 rounded-md bg-blue-600 border-2 border-white shadow-md text-white font-bold text-xs';
+      el.innerHTML = '🏢';
+      el.title = `${d.name} (${d.depot_id})`;
 
       const marker = new maplibregl.Marker({ element: el })
         .setLngLat([d.location.lng, d.location.lat])
@@ -200,82 +282,60 @@ export default function MapPanel({
       markersRef.current.push(marker);
     });
 
-    // 3. Vehicles (Informational, placed at home depot)
-    vehiclesData.forEach((v, idx) => {
-      const homeDepot = depots.find((d) => d.depot_id === v.home_depot);
-      if (!homeDepot || !homeDepot.location) return;
-
-      const offset = (idx + 1) * 0.003; // slight offset so vehicles don't overlap depot center
+    // 3. Vehicles Markers
+    vehiclesData.forEach((v) => {
+      if (!v.current_location) return;
       const el = document.createElement('div');
-      el.className = 'flex flex-col items-center pointer-events-none opacity-85';
-      el.innerHTML = `
-        <div class="px-1.5 py-0.5 rounded bg-slate-800 text-[9px] font-mono border border-slate-600 text-slate-300 flex items-center gap-1 shadow">
-          <span>${v.kind === 'boat' ? '🚤' : '🚚'}</span>
-          <span>${v.name}</span>
-          <span class="text-[8px] text-amber-400 font-bold">(informational)</span>
-        </div>
-      `;
+      el.className = 'flex items-center justify-center w-6 h-6 rounded-full bg-indigo-600 text-white text-[11px] shadow border border-white';
+      el.innerHTML = '🚚';
+      el.title = `${v.name} (${v.status})`;
 
       const marker = new maplibregl.Marker({ element: el })
-        .setLngLat([homeDepot.location.lng + offset, homeDepot.location.lat - offset])
+        .setLngLat([v.current_location.lng, v.current_location.lat])
         .addTo(map);
 
       markersRef.current.push(marker);
     });
 
-    // 4. Open Verification Tasks
+    // 4. Tasks (Flag pins on camp location)
     tasks.forEach((t) => {
-      const camp = camps.find((c) => c.camp_id === t.camp_id);
-      if (!camp || !camp.location) return;
-
+      if (!t.camp_location || t.status === 'completed') return;
       const el = document.createElement('div');
-      el.className = 'flex flex-col items-center pointer-events-none -mt-8';
-      el.innerHTML = `
-        <div class="px-2 py-0.5 rounded bg-amber-500 text-slate-950 font-bold text-[10px] border border-amber-300 shadow-md animate-bounce">
-          Task: ${t.status || 'open'}
-        </div>
-      `;
+      el.className = 'w-4 h-4 text-xs';
+      el.innerHTML = '🚩';
+      el.title = `Task: ${t.kind} (${t.status})`;
 
-      const marker = new maplibregl.Marker({ element: el })
-        .setLngLat([camp.location.lng, camp.location.lat])
+      const marker = new maplibregl.Marker({ element: el, offset: [10, -10] })
+        .setLngLat([t.camp_location.lng, t.camp_location.lat])
         .addTo(map);
 
       markersRef.current.push(marker);
     });
 
-    // 5. Volunteer Locations (Decision 26: latest location event per user)
-    const latestVolLocs = {};
-    events.forEach((ev) => {
-      if (ev.type === 'volunteer_location' && ev.author_id && ev.location) {
-        const existing = latestVolLocs[ev.author_id];
-        if (!existing || new Date(ev.server_time || ev.device_time) > new Date(existing.server_time || existing.device_time)) {
-          latestVolLocs[ev.author_id] = ev;
-        }
+    // 5. Volunteers
+    const volEvents = events.filter((e) => e.type === 'volunteer_location');
+    const latestVol = {};
+    volEvents.forEach((ev) => {
+      const vid = ev.author_id || ev.subject;
+      if (!vid) return;
+      if (!latestVol[vid] || (ev.seq && ev.seq > (latestVol[vid].seq || 0))) {
+        latestVol[vid] = ev;
       }
     });
 
-    Object.values(latestVolLocs).forEach((vEv) => {
-      const loc = vEv.location;
-      if (!loc || typeof loc.lat !== 'number' || typeof loc.lng !== 'number') return;
-
-      const timeStr = vEv.server_time || vEv.device_time;
-      const isStale = timeStr ? (Date.now() - new Date(timeStr).getTime()) > (VOLUNTEER_STALE_MIN * 60 * 1000) : true;
+    Object.values(latestVol).forEach((ev) => {
+      if (!ev.location || typeof ev.location.lat !== 'number') return;
+      const ageStr = ageText(ev.server_time || ev.device_time);
+      const isStale = ageStr.includes('m') && parseInt(ageStr, 10) >= VOLUNTEER_STALE_MIN;
+      if (isStale) return;
 
       const el = document.createElement('div');
-      el.className = 'flex flex-col items-center pointer-events-none';
-      const color = isStale ? 'bg-slate-500 text-slate-200' : 'bg-sky-500 text-white';
-
-      el.innerHTML = `
-        <div class="w-5 h-5 rounded-full ${color} border border-white flex items-center justify-center text-[10px] font-bold shadow">
-          👤
-        </div>
-        <div class="mt-0.5 px-1 rounded bg-slate-900/90 text-[9px] border border-slate-700 whitespace-nowrap ${isStale ? 'text-slate-400' : 'text-sky-300'}">
-          ${vEv.author_id} ${isStale ? '(stale)' : `(${ageText(timeStr)})`}
-        </div>
-      `;
+      el.className = 'w-5 h-5 rounded-full bg-emerald-500 border-2 border-white shadow-sm flex items-center justify-center text-[10px] text-white font-bold';
+      el.innerHTML = '👤';
+      el.title = `Volunteer: ${ev.author_id} (${ageStr})`;
 
       const marker = new maplibregl.Marker({ element: el })
-        .setLngLat([loc.lng, loc.lat])
+        .setLngLat([ev.location.lng, ev.location.lat])
         .addTo(map);
 
       markersRef.current.push(marker);
@@ -287,23 +347,23 @@ export default function MapPanel({
       <div ref={mapContainerRef} className="w-full h-full" />
 
       {/* Road Legend Overlay */}
-      <div className="absolute bottom-3 left-3 bg-slate-900/90 border border-slate-700 rounded-md p-2 text-xs text-slate-300 shadow backdrop-blur-sm pointer-events-auto">
-        <span className="font-bold text-[10px] uppercase text-slate-400 block mb-1">Road Network Status</span>
-        <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-[11px]">
-          <div className="flex items-center gap-1.5">
-            <span className="w-3 h-1 bg-emerald-500 rounded"></span>
+      <div className="absolute bottom-3 left-3 bg-slate-900/90 border border-slate-700 rounded-md p-2.5 text-xs text-slate-300 shadow backdrop-blur-sm pointer-events-auto">
+        <span className="font-bold text-[10px] uppercase text-slate-400 block mb-1.5">Road Network &amp; Closures</span>
+        <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-[11px]">
+          <div className="flex items-center gap-2">
+            <span className="w-3.5 h-1 bg-emerald-500 rounded"></span>
             <span>Passable</span>
           </div>
-          <div className="flex items-center gap-1.5">
-            <span className="w-3 h-1 bg-amber-500 rounded"></span>
-            <span>Flooded</span>
+          <div className="flex items-center gap-2">
+            <span className="w-3.5 h-1 bg-rose-500 rounded"></span>
+            <span>Confirmed closed</span>
           </div>
-          <div className="flex items-center gap-1.5">
-            <span className="w-3 h-1 bg-rose-500 rounded"></span>
-            <span>Blocked</span>
+          <div className="flex items-center gap-2">
+            <span className="w-3.5 h-0.5 border-t-2 border-dashed border-amber-500"></span>
+            <span>Unconfirmed closure</span>
           </div>
-          <div className="flex items-center gap-1.5">
-            <span className="w-3 h-1 bg-slate-500 rounded"></span>
+          <div className="flex items-center gap-2">
+            <span className="w-3.5 h-0.5 border-t-2 border-dashed border-slate-400"></span>
             <span>Unknown</span>
           </div>
         </div>
