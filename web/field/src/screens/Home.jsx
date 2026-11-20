@@ -7,7 +7,7 @@ import { clearSession } from '../lib/session.js';
 import { t } from '../i18n/index.js';
 import { db } from '../db/db.js';
 
-export default function Home({ session, onChangeCode, onOpenCampReport, onOpenObservation }) {
+export default function Home({ session, onChangeCode, onOpenCampReport, onOpenObservation, onOpenMap }) {
   const [guardError, setGuardError] = useState(null);
 
   const getRoleLabel = (role) => {
@@ -94,6 +94,23 @@ export default function Home({ session, onChangeCode, onOpenCampReport, onOpenOb
               </div>
               <div className="text-xs text-teal-100 mt-0.5">
                 {t('home.observationTileDesc')}
+              </div>
+            </div>
+            <span className="text-xl font-bold">→</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onOpenMap}
+            className="w-full text-left p-4 rounded-xl bg-gradient-to-r from-indigo-700 to-indigo-800 text-white shadow-md hover:from-indigo-800 hover:to-indigo-900 active:scale-[0.99] transition cursor-pointer flex items-center justify-between min-h-[56px]"
+          >
+            <div>
+              <div className="text-base font-bold flex items-center gap-2">
+                <span aria-hidden="true">🗺️</span>
+                <span>{t('home.mapTile')}</span>
+              </div>
+              <div className="text-xs text-indigo-100 mt-0.5">
+                {t('home.mapTileDesc')}
               </div>
             </div>
             <span className="text-xl font-bold">→</span>

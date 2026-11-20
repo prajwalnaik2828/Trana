@@ -8,10 +8,13 @@ import Join from './screens/Join.jsx';
 import Home from './screens/Home.jsx';
 import CampReport from './screens/CampReport.jsx';
 import Observation from './screens/Observation.jsx';
+import MapScreen from './screens/MapScreen.jsx';
 import DevPanel from './screens/DevPanel.jsx';
 import { getSession, isStorageAvailable } from './lib/session.js';
 import { startScheduler, stopScheduler } from './sync/scheduler.js';
 import { startGps, stopGps } from './lib/gps.js';
+import { refreshState, STATE_REFRESH_MS } from './sync/stateRefresh.js';
+import { subscribeStatus } from './sync/status.js';
 import { t } from './i18n/index.js';
 
 export default function App() {
@@ -58,6 +61,30 @@ export default function App() {
       stopGps();
     };
   }, [session]);
+
+  // Subscription: refresh state whenever sync status shows a new successful sync
+  useEffect(() => {
+    let lastKnownSync = null;
+    const unsubscribe = subscribeStatus((status) => {
+      if (status.lastSyncAt && status.lastSyncAt !== lastKnownSync && status.lastSyncOk) {
+        lastKnownSync = status.lastSyncAt;
+        refreshState();
+      }
+    });
+    return unsubscribe;
+  }, []);
+
+  // Periodic state refresh while visible and Map screen is open
+  useEffect(() => {
+    if (screen !== 'map') return;
+    refreshState(); // Refresh immediately on opening Map screen
+    const interval = setInterval(() => {
+      if (typeof document === 'undefined' || document.visibilityState === 'visible') {
+        refreshState();
+      }
+    }, STATE_REFRESH_MS);
+    return () => clearInterval(interval);
+  }, [screen]);
 
   // If not a secure context (HTTPS / localhost), show blocking message
   if (!isSecure) {
@@ -130,6 +157,7 @@ export default function App() {
             onChangeCode={handleChangeCode}
             onOpenCampReport={() => setScreen('camp_report')}
             onOpenObservation={() => setScreen('observation')}
+            onOpenMap={() => setScreen('map')}
           />
         )}
 
@@ -142,6 +170,13 @@ export default function App() {
 
         {screen === 'observation' && session && (
           <Observation
+            session={session}
+            onBack={() => setScreen('home')}
+          />
+        )}
+
+        {screen === 'map' && session && (
+          <MapScreen
             session={session}
             onBack={() => setScreen('home')}
           />

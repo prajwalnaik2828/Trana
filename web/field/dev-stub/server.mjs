@@ -291,6 +291,152 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    // GET /api/state/camps
+    if (req.method === 'GET' && pathname === '/api/state/camps') {
+      const nowIso = new Date().toISOString();
+      const tenMinAgo = new Date(Date.now() - 600000).toISOString();
+      const twoHoursAgo = new Date(Date.now() - 7200000).toISOString();
+
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({
+        as_of: nowIso,
+        state_version: 'v-state-1',
+        camps: [
+          {
+            camp_id: 'camp-a1',
+            name: 'Camp Alpha (SIMULATED)',
+            status: 'confirmed',
+            flags: [],
+            headcount: 140,
+            capacity: 200,
+            vulnerable: { elderly: 15, children: 32, medical: 6 },
+            location: { lat: DEMO_CENTER.lat + 0.005, lng: DEMO_CENTER.lng + 0.005 },
+            last_report_at: tenMinAgo,
+            stock: {
+              water: { quantity: 420, unit: 'person_days', days_left: 3.0, as_of: tenMinAgo },
+              food: { quantity: 280, unit: 'person_days', days_left: 2.0, as_of: tenMinAgo },
+              medicine: { quantity: 8, unit: 'kits', days_left: null, as_of: tenMinAgo },
+              blankets: { quantity: 90, unit: 'pieces', days_left: null, as_of: tenMinAgo },
+            },
+            requests: [
+              {
+                item: 'food',
+                quantity: 140,
+                urgency: 'high',
+                medical_flag: false,
+                reported_at: tenMinAgo,
+              },
+            ],
+          },
+          {
+            camp_id: 'camp-b2',
+            name: 'Camp Beta (SIMULATED)',
+            status: 'unconfirmed',
+            flags: ['provisional'],
+            headcount: 85,
+            capacity: 100,
+            vulnerable: { elderly: 9, children: 18, medical: 2 },
+            location: { lat: DEMO_CENTER.lat - 0.006, lng: DEMO_CENTER.lng - 0.004 },
+            last_report_at: nowIso,
+            stock: {
+              water: { quantity: 170, unit: 'person_days', days_left: 2.0, as_of: nowIso },
+              food: { quantity: 85, unit: 'person_days', days_left: 1.0, as_of: nowIso },
+              medicine: { quantity: 3, unit: 'kits', days_left: null, as_of: nowIso },
+              blankets: { quantity: 40, unit: 'pieces', days_left: null, as_of: nowIso },
+            },
+            requests: [],
+          },
+          {
+            camp_id: 'camp-c3',
+            name: 'Camp Gamma (SIMULATED)',
+            status: 'uncertain',
+            flags: ['silent'],
+            headcount: 210,
+            capacity: 250,
+            vulnerable: { elderly: 24, children: 45, medical: 11 },
+            location: { lat: DEMO_CENTER.lat + 0.008, lng: DEMO_CENTER.lng - 0.007 },
+            last_report_at: twoHoursAgo,
+            stock: {
+              water: { quantity: 105, unit: 'person_days', days_left: 0.5, as_of: twoHoursAgo },
+              food: { quantity: 210, unit: 'person_days', days_left: 1.0, as_of: twoHoursAgo },
+              medicine: { quantity: 1, unit: 'kits', days_left: null, as_of: twoHoursAgo },
+              blankets: { quantity: 30, unit: 'pieces', days_left: null, as_of: twoHoursAgo },
+            },
+            requests: [
+              {
+                item: 'water',
+                quantity: 420,
+                urgency: 'critical',
+                medical_flag: true,
+                reported_at: twoHoursAgo,
+              },
+            ],
+          },
+        ],
+      }));
+      return;
+    }
+
+    // GET /api/state/depots
+    if (req.method === 'GET' && pathname === '/api/state/depots') {
+      const nowIso = new Date().toISOString();
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({
+        as_of: nowIso,
+        state_version: 'v-state-1',
+        depots: [
+          {
+            depot_id: 'depot-central',
+            name: 'Central Relief Depot (SIMULATED)',
+            location: { lat: DEMO_CENTER.lat, lng: DEMO_CENTER.lng },
+            last_report_at: nowIso,
+            stock: {
+              water: { quantity: 5000, unit: 'person_days', days_left: null, as_of: nowIso },
+              food: { quantity: 4500, unit: 'person_days', days_left: null, as_of: nowIso },
+              medicine: { quantity: 120, unit: 'kits', days_left: null, as_of: nowIso },
+              blankets: { quantity: 1500, unit: 'pieces', days_left: null, as_of: nowIso },
+            },
+          },
+        ],
+      }));
+      return;
+    }
+
+    // GET /api/state/roads
+    if (req.method === 'GET' && pathname === '/api/state/roads') {
+      const nowIso = new Date().toISOString();
+      const oneHourAgo = new Date(Date.now() - 3600000).toISOString();
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({
+        as_of: nowIso,
+        state_version: 'v-state-1',
+        roads: [
+          {
+            road_id: 'road-north-main',
+            status: 'open',
+            band: 'clear',
+            warnings: [],
+            last_report_at: nowIso,
+          },
+          {
+            road_id: 'road-river-bridge',
+            status: 'blocked',
+            band: 'impassable',
+            warnings: ['Bridge submerged under 1.5m flow', 'Structural debris across both lanes'],
+            last_report_at: oneHourAgo,
+          },
+          {
+            road_id: 'road-depot-access',
+            status: 'unknown',
+            band: 'uninspected',
+            warnings: ['No observer report received in last 2 hours'],
+            last_report_at: null,
+          },
+        ],
+      }));
+      return;
+    }
+
     res.writeHead(404, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify({ error: 'not_found', message: 'stub' }));
   });
