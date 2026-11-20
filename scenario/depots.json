@@ -1,0 +1,32 @@
+[
+  {
+    "id": "depot-1",
+    "name": "Depot 1",
+    "location": {
+      "lat": 12.905,
+      "lng": 74.845
+    },
+    "stock": {
+      "water": 20000,
+      "food": 24000,
+      "medicine": 80,
+      "blankets": 4000
+    },
+    "simulated": true
+  },
+  {
+    "id": "depot-2",
+    "name": "Depot 2",
+    "location": {
+      "lat": 12.945,
+      "lng": 74.87
+    },
+    "stock": {
+      "water": 6000,
+      "food": 7000,
+      "medicine": 25,
+      "blankets": 1200
+    },
+    "simulated": true
+  }
+]

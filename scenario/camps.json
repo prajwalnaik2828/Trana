@@ -1,0 +1,110 @@
+[
+  {
+    "id": "camp-a",
+    "name": "Camp A",
+    "location": {
+      "lat": 12.915,
+      "lng": 74.856
+    },
+    "capacity": 1200,
+    "access_difficulty": 0.1,
+    "headcount": 1000,
+    "vulnerable_counts": {
+      "elderly": 80,
+      "children": 220,
+      "medical": 5
+    },
+    "stock": {
+      "water": 2500,
+      "food": 3000,
+      "medicine": 10,
+      "blankets": 800
+    },
+    "lead_id": "lead-a1",
+    "simulated": true
+  },
+  {
+    "id": "camp-b",
+    "name": "Camp B",
+    "location": {
+      "lat": 12.968,
+      "lng": 74.905
+    },
+    "capacity": 400,
+    "access_difficulty": 0.8,
+    "headcount": 300,
+    "vulnerable_counts": null,
+    "stock": {
+      "water": 300,
+      "food": 450,
+      "medicine": 4,
+      "blankets": 120
+    },
+    "lead_id": "lead-b1",
+    "simulated": true
+  },
+  {
+    "id": "camp-c",
+    "name": "Camp C",
+    "location": {
+      "lat": 12.89,
+      "lng": 74.835
+    },
+    "capacity": 700,
+    "access_difficulty": 0.4,
+    "headcount": 600,
+    "vulnerable_counts": null,
+    "stock": {
+      "water": 1200,
+      "food": 1500,
+      "medicine": 6,
+      "blankets": 300
+    },
+    "lead_id": "lead-c1",
+    "simulated": true
+  },
+  {
+    "id": "camp-d",
+    "name": "Camp D",
+    "location": {
+      "lat": 12.935,
+      "lng": 74.885
+    },
+    "capacity": 500,
+    "access_difficulty": 0.4,
+    "headcount": 450,
+    "vulnerable_counts": {
+      "elderly": 40,
+      "children": 90,
+      "medical": 9
+    },
+    "stock": {
+      "water": 675,
+      "food": 800,
+      "medicine": 2,
+      "blankets": 200
+    },
+    "lead_id": "lead-d1",
+    "simulated": true
+  },
+  {
+    "id": "camp-e",
+    "name": "Camp E",
+    "location": {
+      "lat": 12.925,
+      "lng": 74.82
+    },
+    "capacity": 600,
+    "access_difficulty": 0.2,
+    "headcount": 500,
+    "vulnerable_counts": null,
+    "stock": {
+      "water": 1500,
+      "food": 1700,
+      "medicine": 8,
+      "blankets": 400
+    },
+    "lead_id": "lead-e1",
+    "simulated": true
+  }
+]

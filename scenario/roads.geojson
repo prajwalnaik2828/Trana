@@ -1,0 +1,231 @@
+{
+  "type": "FeatureCollection",
+  "simulated": true,
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "road_id": "road-r1",
+        "sector_id": "sector-3",
+        "name": "Road R1",
+        "from_node": "junction-1",
+        "to_node": "camp-b",
+        "length_km": 7.649,
+        "simulated": true
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            74.86,
+            12.915
+          ],
+          [
+            74.905,
+            12.968
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "road_id": "road-r2",
+        "sector_id": "sector-3",
+        "name": "Road R2",
+        "from_node": "depot-2",
+        "to_node": "camp-b",
+        "length_km": 4.574,
+        "simulated": true
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            74.87,
+            12.945
+          ],
+          [
+            74.905,
+            12.968
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "road_id": "road-r3",
+        "sector_id": "sector-2",
+        "name": "Road R3",
+        "from_node": "depot-1",
+        "to_node": "junction-1",
+        "length_km": 1.97,
+        "simulated": true
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            74.845,
+            12.905
+          ],
+          [
+            74.86,
+            12.915
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "road_id": "road-r4",
+        "sector_id": "sector-2",
+        "name": "Road R4",
+        "from_node": "junction-1",
+        "to_node": "camp-a",
+        "length_km": 0.434,
+        "simulated": true
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            74.86,
+            12.915
+          ],
+          [
+            74.856,
+            12.915
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "road_id": "road-r5",
+        "sector_id": "sector-1",
+        "name": "Road R5",
+        "from_node": "depot-1",
+        "to_node": "camp-c",
+        "length_km": 1.989,
+        "simulated": true
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            74.845,
+            12.905
+          ],
+          [
+            74.835,
+            12.89
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "road_id": "road-r6",
+        "sector_id": "sector-1",
+        "name": "Road R6",
+        "from_node": "depot-1",
+        "to_node": "camp-e",
+        "length_km": 3.505,
+        "simulated": true
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            74.845,
+            12.905
+          ],
+          [
+            74.82,
+            12.925
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "road_id": "road-r7",
+        "sector_id": "sector-2",
+        "name": "Road R7",
+        "from_node": "junction-1",
+        "to_node": "camp-d",
+        "length_km": 3.505,
+        "simulated": true
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            74.86,
+            12.915
+          ],
+          [
+            74.885,
+            12.935
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "road_id": "road-r8",
+        "sector_id": "sector-2",
+        "name": "Road R8",
+        "from_node": "depot-2",
+        "to_node": "camp-d",
+        "length_km": 1.969,
+        "simulated": true
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            74.87,
+            12.945
+          ],
+          [
+            74.885,
+            12.935
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "road_id": "road-r9",
+        "sector_id": "sector-2",
+        "name": "Road R9",
+        "from_node": "junction-1",
+        "to_node": "depot-2",
+        "length_km": 3.507,
+        "simulated": true
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            74.86,
+            12.915
+          ],
+          [
+            74.87,
+            12.945
+          ]
+        ]
+      }
+    }
+  ]
+}
