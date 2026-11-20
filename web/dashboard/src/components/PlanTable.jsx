@@ -26,7 +26,7 @@ const TIER_STYLES = {
   low: 'bg-slate-800 text-slate-400 border-slate-700',
 };
 
-export default function PlanTable({ plan, camps = [], depots = [] }) {
+export default function PlanTable({ plan, camps = [], depots = [], readOnly = false }) {
   // Camp & Depot lookups
   const campMap = useMemo(() => new Map((camps || []).map((c) => [c.camp_id, c])), [camps]);
   const depotMap = useMemo(() => new Map((depots || []).map((d) => [d.depot_id, d])), [depots]);
@@ -55,9 +55,16 @@ export default function PlanTable({ plan, camps = [], depots = [] }) {
       {/* Recommended Allocations Table */}
       <div className="bg-slate-950/60 border border-slate-800 rounded-lg overflow-hidden shadow">
         <div className="px-4 py-3 border-b border-slate-800 flex items-center justify-between">
-          <h3 className="text-sm font-bold text-white uppercase tracking-wider">
-            Recommended Allocations ({sortedAllocations.length})
-          </h3>
+          <div className="flex items-center gap-2">
+            <h3 className="text-sm font-bold text-white uppercase tracking-wider">
+              Recommended Allocations ({sortedAllocations.length})
+            </h3>
+            {readOnly && (
+              <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-800 text-slate-400 border border-slate-700">
+                Read-Only
+              </span>
+            )}
+          </div>
           <span className="text-xs text-slate-400">
             Sorted by priority tier &amp; camp
           </span>
