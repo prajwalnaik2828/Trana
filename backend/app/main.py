@@ -17,6 +17,8 @@ from app.events.models import ApiError
 # Import modules so their hooks register at import
 import app.events.store  # noqa: F401
 import app.events.validation  # noqa: F401
+import app.events.camp_state  # noqa: F401
+import app.events.stream  # noqa: F401
 import app.sync.service  # noqa: F401
 import app.tasks.service  # noqa: F401
 
