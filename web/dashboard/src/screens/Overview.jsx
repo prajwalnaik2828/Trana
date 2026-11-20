@@ -12,10 +12,10 @@
  * Owner: Person C (Command).
  */
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import MapPanel from '../components/MapPanel.jsx';
 import CampPanel from '../components/CampPanel.jsx';
-import { ageText, formatTime } from '../api/client.js';
+import { ageText, formatTime, getRoute } from '../api/client.js';
 import { t } from '../utils/t.js';
 import campsFixture from '../fixtures/camps.sample.json';
 import depotsFixture from '../fixtures/depots.sample.json';
@@ -46,6 +46,22 @@ export default function Overview({
       return next;
     });
   };
+
+  // Pre-load connected route to Camp B (or selected camp) so moving dotted route line is visible immediately
+  useEffect(() => {
+    let isMounted = true;
+    const targetCampId = selectedCamp?.camp_id || 'camp-b';
+    getRoute('depot-1', targetCampId)
+      .then((res) => {
+        if (isMounted && res && res.ok) {
+          setActiveRoute(res);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      isMounted = false;
+    };
+  }, [selectedCamp?.camp_id]);
 
   // Fallback to sample fixtures if camps or depots are empty (e.g. before replay starts)
   const effectiveCamps = useMemo(() => {

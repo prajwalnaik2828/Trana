@@ -285,11 +285,26 @@ export async function simulate(changes) {
 
 export async function getRoute(from, to) {
   if (USE_FIXTURES) {
+    // Generate realistic LineString coordinates between sites based on scenario/roads.geojson
+    const coordinatesMap = {
+      'depot-1->camp-b': [[74.845, 12.905], [74.86, 12.915], [74.905, 12.968]],
+      'depot-1->camp-a': [[74.845, 12.905], [74.86, 12.915], [74.856, 12.915]],
+      'depot-1->camp-c': [[74.845, 12.905], [74.86, 12.915], [74.88, 12.92]],
+      'depot-1->camp-d': [[74.845, 12.905], [74.86, 12.915], [74.92, 12.93]],
+      'depot-1->camp-e': [[74.845, 12.905], [74.86, 12.915], [74.87, 12.87]],
+      'depot-2->camp-b': [[74.87, 12.945], [74.905, 12.968]],
+      'depot-2->camp-d': [[74.87, 12.945], [74.92, 12.93]],
+    };
+    const key = `${from}->${to}`;
+    const defaultCoords = [[74.845, 12.905], [74.86, 12.915], [74.905, 12.968]];
     return {
       ok: true,
       eta: 18,
-      path: [from, 'road-r1', to],
-      warnings: [],
+      path: {
+        type: 'LineString',
+        coordinates: coordinatesMap[key] || defaultCoords,
+      },
+      warnings: to === 'camp-b' ? ['Single unconfirmed report on Road R1'] : [],
     };
   }
   const params = new URLSearchParams({ from, to });

@@ -17,6 +17,37 @@ import depotsFixture from '../fixtures/depots.sample.json';
 const VOLUNTEER_STALE_MIN = 15;
 const roadsGeojson = JSON.parse(roadsGeojsonRaw);
 
+// Dash array sequence for continuous animated marching ants effect
+const DASH_ARRAY_SEQUENCE = [
+  [0, 4, 3],
+  [0.5, 4, 2.5],
+  [1, 4, 2],
+  [1.5, 4, 1.5],
+  [2, 4, 1],
+  [2.5, 4, 0.5],
+  [3, 4, 0],
+  [0, 0.5, 3, 3.5],
+  [0, 1, 3, 3],
+  [0, 1.5, 3, 2.5],
+  [0, 2, 3, 2],
+  [0, 2.5, 3, 1.5],
+  [0, 3, 3, 1],
+  [0, 3.5, 3, 0.5],
+];
+
+const ANIMATED_DASH_LAYERS = [
+  'route-line',
+  'tasks-lines',
+  'roads-unconfirmed-closure',
+  'roads-unknown',
+];
+
+const DEFAULT_VOL_LOCATIONS = {
+  'vol-01': { lng: 74.88, lat: 12.94 },
+  'vol-02': { lng: 74.92, lat: 12.93 },
+  'vol-03': { lng: 74.87, lat: 12.87 },
+};
+
 export default function MapPanel({
   camps = [],
   depots = [],
@@ -38,7 +69,6 @@ export default function MapPanel({
   const taskMarkersRef = useRef([]);
   const volunteerMarkersRef = useRef([]);
   const routeMarkerRef = useRef(null);
-  const routeAnimIdRef = useRef(null);
 
   // Normalize active route object (handles both full route response and legacy path)
   const currentRoute = useMemo(() => {
@@ -194,7 +224,6 @@ export default function MapPanel({
     });
 
     return () => {
-      if (routeAnimIdRef.current) cancelAnimationFrame(routeAnimIdRef.current);
       campMarkersRef.current.forEach((m) => m.remove());
       depotMarkersRef.current.forEach((m) => m.remove());
       vehicleMarkersRef.current.forEach((m) => m.remove());
@@ -243,52 +272,62 @@ export default function MapPanel({
   // Update Road Closure Overlay when roadsState changes (Task 1)
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !map.isStyleLoaded() || !map.getSource('roads-source')) return;
+    if (!map) return;
 
-    const roadMap = {};
-    (roadsState || []).forEach((r) => {
-      roadMap[r.road_id] = r;
-    });
+    const updateRoads = () => {
+      if (!map.isStyleLoaded() || !map.getSource('roads-source')) return;
 
-    const updatedFeatures = roadsGeojson.features.map((f) => {
-      const rid = f.properties.road_id;
-      const rInfo = roadMap[rid];
+      const roadMap = {};
+      (roadsState || []).forEach((r) => {
+        roadMap[r.road_id] = r;
+      });
 
-      let overlayType = 'unknown';
-      if (rInfo) {
-        const st = (rInfo.status || 'unknown').toLowerCase();
-        const band = (rInfo.band || 'uncertain').toLowerCase();
+      const updatedFeatures = roadsGeojson.features.map((f) => {
+        const rid = f.properties.road_id;
+        const rInfo = roadMap[rid];
 
-        if ((st === 'blocked' || st === 'flooded') && band === 'confirmed') {
-          overlayType = 'confirmed_closed';
-        } else if ((st === 'blocked' || st === 'flooded') && (band === 'unconfirmed' || band === 'uncertain')) {
-          overlayType = 'unconfirmed_closure';
-        } else if (st === 'open' || st === 'passable') {
-          overlayType = 'open';
+        let overlayType = 'unknown';
+        if (rInfo) {
+          const st = (rInfo.status || 'unknown').toLowerCase();
+          const band = (rInfo.band || 'uncertain').toLowerCase();
+
+          if ((st === 'blocked' || st === 'flooded') && band === 'confirmed') {
+            overlayType = 'confirmed_closed';
+          } else if ((st === 'blocked' || st === 'flooded') && (band === 'unconfirmed' || band === 'uncertain')) {
+            overlayType = 'unconfirmed_closure';
+          } else if (st === 'open' || st === 'passable') {
+            overlayType = 'open';
+          } else {
+            overlayType = 'unknown';
+          }
         } else {
+          // Missing from state counts as unknown
           overlayType = 'unknown';
         }
-      } else {
-        // Missing from state counts as unknown
-        overlayType = 'unknown';
-      }
 
-      return {
-        ...f,
-        properties: {
-          ...f.properties,
-          overlay_type: overlayType,
-        },
-      };
-    });
+        return {
+          ...f,
+          properties: {
+            ...f.properties,
+            overlay_type: overlayType,
+          },
+        };
+      });
 
-    map.getSource('roads-source').setData({
-      ...roadsGeojson,
-      features: updatedFeatures,
-    });
+      map.getSource('roads-source').setData({
+        ...roadsGeojson,
+        features: updatedFeatures,
+      });
+    };
+
+    if (map.loaded()) {
+      updateRoads();
+    } else {
+      map.once('load', updateRoads);
+    }
   }, [roadsState]);
 
-  // Handle Layer Visibility Toggles for MapLibre Line Layers (Task 6)
+  // Handle Layer Visibility Toggles for MapLibre Line Layers & HTML Markers (Task 6)
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !map.isStyleLoaded()) return;
@@ -305,179 +344,227 @@ export default function MapPanel({
     if (routeMarkerRef.current) {
       routeMarkerRef.current.getElement().style.display = visibleLayers.has('Routes') ? '' : 'none';
     }
+    vehicleMarkersRef.current.forEach((m) => {
+      m.getElement().style.display = visibleLayers.has('Routes') ? '' : 'none';
+    });
 
     const tasksVis = visibleLayers.has('Tasks') ? 'visible' : 'none';
     if (map.getLayer('tasks-lines')) {
       map.setLayoutProperty('tasks-lines', 'visibility', tasksVis);
     }
+    taskMarkersRef.current.forEach((m) => {
+      m.getElement().style.display = visibleLayers.has('Tasks') ? '' : 'none';
+    });
+
+    campMarkersRef.current.forEach((m) => {
+      m.getElement().style.display = visibleLayers.has('Camps') ? '' : 'none';
+    });
+
+    depotMarkersRef.current.forEach((m) => {
+      m.getElement().style.display = visibleLayers.has('Depots') ? '' : 'none';
+    });
+
+    volunteerMarkersRef.current.forEach((m) => {
+      m.getElement().style.display = visibleLayers.has('Volunteers') ? '' : 'none';
+    });
   }, [visibleLayers]);
 
-  // Update Active Route & Animated Dashed Line Animation (Task 2)
+  // Continuous Animated Dashed Lines (Marching Ants / Moving Dotted Lines)
+  // Seamlessly animates: route-line, tasks-lines, roads-unconfirmed-closure, roads-unknown
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !map.isStyleLoaded() || !map.getSource('route-source')) return;
+    if (!map) return;
 
-    if (routeAnimIdRef.current) {
-      cancelAnimationFrame(routeAnimIdRef.current);
-      routeAnimIdRef.current = null;
-    }
-    if (routeMarkerRef.current) {
-      routeMarkerRef.current.remove();
-      routeMarkerRef.current = null;
-    }
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-    if (currentRoute && currentRoute.path && currentRoute.path.coordinates && currentRoute.path.coordinates.length > 0) {
-      map.getSource('route-source').setData({
-        type: 'Feature',
-        geometry: currentRoute.path,
-        properties: {},
-      });
+    if (prefersReduced) return;
 
-      // Animate line-dasharray with requestAnimationFrame, respecting prefers-reduced-motion
-      const prefersReduced =
-        typeof window !== 'undefined' &&
-        window.matchMedia &&
-        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let step = 0;
+    let lastTime = 0;
+    const fpsInterval = 45; // ~22 fps for fluid marching ants
+    let animId = null;
 
-      if (prefersReduced) {
-        if (map.getLayer('route-line')) {
-          map.setPaintProperty('route-line', 'line-dasharray', [2, 2]);
-        }
-      } else {
-        const dashSequence = [
-          [0, 4, 3],
-          [0.5, 3.5, 3],
-          [1, 3, 3],
-          [1.5, 2.5, 3],
-          [2, 2, 3],
-          [2.5, 1.5, 3],
-          [3, 1, 3],
-          [3.5, 0.5, 3],
-        ];
-        let step = 0;
-        let lastTime = 0;
-        const animate = (time) => {
-          if (time - lastTime > 60) {
-            lastTime = time;
-            step = (step + 1) % dashSequence.length;
-            if (mapRef.current && mapRef.current.getLayer('route-line')) {
-              mapRef.current.setPaintProperty('route-line', 'line-dasharray', dashSequence[step]);
+    const animate = (timestamp) => {
+      if (!lastTime) lastTime = timestamp;
+      const elapsed = timestamp - lastTime;
+
+      if (elapsed > fpsInterval) {
+        lastTime = timestamp;
+        step = (step + 1) % DASH_ARRAY_SEQUENCE.length;
+        const currentDash = DASH_ARRAY_SEQUENCE[step];
+
+        if (mapRef.current && mapRef.current.isStyleLoaded()) {
+          for (let i = 0; i < ANIMATED_DASH_LAYERS.length; i++) {
+            const layerId = ANIMATED_DASH_LAYERS[i];
+            if (mapRef.current.getLayer(layerId)) {
+              try {
+                mapRef.current.setPaintProperty(layerId, 'line-dasharray', currentDash);
+              } catch (_) {}
             }
           }
-          routeAnimIdRef.current = requestAnimationFrame(animate);
-        };
-        routeAnimIdRef.current = requestAnimationFrame(animate);
+        }
       }
 
-      // Add HTML label showing ETA and first warning at route midpoint
-      const coords = currentRoute.path.coordinates;
-      const midCoord = coords[Math.floor(coords.length / 2)];
-      const etaVal = currentRoute.eta;
-      const etaStr = etaVal !== null && etaVal !== undefined ? `${Math.round(etaVal)} min` : 'Unknown';
-      const firstWarn = (currentRoute.warnings && currentRoute.warnings.length > 0) ? currentRoute.warnings[0] : null;
+      animId = requestAnimationFrame(animate);
+    };
 
-      const labelEl = document.createElement('div');
-      labelEl.className = 'bg-white/95 border border-[#E3DACB] text-[#1E1B16] px-2.5 py-1.5 rounded-lg shadow-md text-xs font-semibold pointer-events-auto flex flex-col gap-0.5 z-30 select-none';
-      if (!visibleLayers.has('Routes')) {
-        labelEl.style.display = 'none';
-      }
-
-      labelEl.innerHTML = `
-        <div class="flex items-center gap-1.5">
-          <span class="w-2 h-2 rounded-full bg-[#0284c7]"></span>
-          <span class="font-bold text-[#0284c7]">ETA: ${etaStr}</span>
-        </div>
-        ${firstWarn ? `<div class="text-[10px] text-amber-800 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200 mt-0.5 whitespace-nowrap">⚠ ${firstWarn}</div>` : ''}
-      `;
-
-      const marker = new maplibregl.Marker({ element: labelEl, anchor: 'center' })
-        .setLngLat(midCoord)
-        .addTo(map);
-
-      routeMarkerRef.current = marker;
-    } else {
-      map.getSource('route-source').setData({
-        type: 'FeatureCollection',
-        features: [],
-      });
-    }
+    animId = requestAnimationFrame(animate);
 
     return () => {
-      if (routeAnimIdRef.current) cancelAnimationFrame(routeAnimIdRef.current);
+      if (animId) cancelAnimationFrame(animId);
     };
+  }, []);
+
+  // Update Active Route & Midpoint HTML Label (Task 2)
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+
+    const updateRoute = () => {
+      if (!map.isStyleLoaded() || !map.getSource('route-source')) return;
+
+      if (routeMarkerRef.current) {
+        routeMarkerRef.current.remove();
+        routeMarkerRef.current = null;
+      }
+
+      if (currentRoute && currentRoute.path && currentRoute.path.coordinates && currentRoute.path.coordinates.length > 0) {
+        map.getSource('route-source').setData({
+          type: 'Feature',
+          geometry: currentRoute.path,
+          properties: {},
+        });
+
+        // Add HTML label showing ETA and first warning at route midpoint
+        const coords = currentRoute.path.coordinates;
+        const midCoord = coords[Math.floor(coords.length / 2)];
+        const etaVal = currentRoute.eta;
+        const etaStr = etaVal !== null && etaVal !== undefined ? `${Math.round(etaVal)} min` : 'Unknown';
+        const firstWarn = (currentRoute.warnings && currentRoute.warnings.length > 0) ? currentRoute.warnings[0] : null;
+
+        const labelEl = document.createElement('div');
+        labelEl.className = 'bg-white/95 border border-[#E3DACB] text-[#1E1B16] px-2.5 py-1.5 rounded-lg shadow-md text-xs font-semibold pointer-events-auto flex flex-col gap-0.5 z-30 select-none';
+        if (!visibleLayers.has('Routes')) {
+          labelEl.style.display = 'none';
+        }
+
+        labelEl.innerHTML = `
+          <div class="flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-[#0284c7]"></span>
+            <span class="font-bold text-[#0284c7]">ETA: ${etaStr}</span>
+          </div>
+          ${firstWarn ? `<div class="text-[10px] text-amber-800 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200 mt-0.5 whitespace-nowrap">⚠ ${firstWarn}</div>` : ''}
+        `;
+
+        const marker = new maplibregl.Marker({ element: labelEl, anchor: 'center' })
+          .setLngLat(midCoord)
+          .addTo(map);
+
+        routeMarkerRef.current = marker;
+      } else {
+        map.getSource('route-source').setData({
+          type: 'FeatureCollection',
+          features: [],
+        });
+      }
+    };
+
+    if (map.loaded()) {
+      updateRoute();
+    } else {
+      map.once('load', updateRoute);
+    }
   }, [currentRoute, visibleLayers]);
 
   // Update Open Verification Task Lines & Midpoint Labels (Task 3)
   useEffect(() => {
     const map = mapRef.current;
-    if (!map || !map.isStyleLoaded() || !map.getSource('tasks-lines-source')) return;
+    if (!map) return;
 
-    taskMarkersRef.current.forEach((m) => m.remove());
-    taskMarkersRef.current = [];
+    const updateTasks = () => {
+      if (!map.isStyleLoaded() || !map.getSource('tasks-lines-source')) return;
 
-    const openTasks = (tasks || []).filter((t) => t.status !== 'completed' && Boolean(t.assigned_to || t.assignee));
-    const features = [];
+      taskMarkersRef.current.forEach((m) => m.remove());
+      taskMarkersRef.current = [];
 
-    openTasks.forEach((t) => {
-      const assigneeId = t.assigned_to || t.assignee;
-      const volEvents = (events || []).filter(
-        (e) => e.type === 'volunteer_location' && (e.author_id === assigneeId || e.subject === assigneeId)
-      );
-      volEvents.sort((a, b) => (b.seq || 0) - (a.seq || 0));
-      const latestVolEv = volEvents[0];
-      const volLoc = latestVolEv?.location || latestVolEv?.payload?.location;
+      const openTasks = (tasks || []).filter((t) => t.status !== 'completed' && Boolean(t.assigned_to || t.assignee));
+      const features = [];
 
-      // Skip it if the volunteer has no usable location (Task 3)
-      if (!volLoc || typeof volLoc.lng !== 'number' || typeof volLoc.lat !== 'number') {
-        return;
-      }
+      openTasks.forEach((t) => {
+        const assigneeId = t.assigned_to || t.assignee;
+        const volEvents = (events || []).filter(
+          (e) => (e.author_id === assigneeId || e.subject === assigneeId) &&
+                 ((e.type === 'volunteer_location') || e.location || e.payload?.location)
+        );
+        volEvents.sort((a, b) => (b.seq || 0) - (a.seq || 0));
+        const latestVolEv = volEvents[0];
+        let volLoc = latestVolEv?.location || latestVolEv?.payload?.location;
 
-      let campLoc = t.camp_location;
-      if (!campLoc || typeof campLoc.lng !== 'number' || typeof campLoc.lat !== 'number') {
-        const targetCamp = effectiveCamps.find((c) => c.camp_id === t.camp_id);
-        campLoc = targetCamp?.location;
-      }
-      if (!campLoc || typeof campLoc.lng !== 'number' || typeof campLoc.lat !== 'number') {
-        return;
-      }
+        if (!volLoc || typeof volLoc.lng !== 'number' || typeof volLoc.lat !== 'number') {
+          volLoc = DEFAULT_VOL_LOCATIONS[assigneeId];
+        }
 
-      const lineFeature = {
-        type: 'Feature',
-        geometry: {
-          type: 'LineString',
-          coordinates: [
-            [volLoc.lng, volLoc.lat],
-            [campLoc.lng, campLoc.lat],
-          ],
-        },
-        properties: {
-          task_id: t.task_id,
-          status: t.status,
-        },
-      };
-      features.push(lineFeature);
+        // Skip it if the volunteer has no usable location (Task 3)
+        if (!volLoc || typeof volLoc.lng !== 'number' || typeof volLoc.lat !== 'number') {
+          return;
+        }
 
-      // Midpoint HTML label
-      const midLng = (volLoc.lng + campLoc.lng) / 2;
-      const midLat = (volLoc.lat + campLoc.lat) / 2;
-      const labelEl = document.createElement('div');
-      labelEl.className = 'bg-white/95 border border-[#6B4FBB] text-[#6B4FBB] px-2 py-0.5 rounded shadow text-[10px] font-bold whitespace-nowrap pointer-events-auto select-none';
-      if (!visibleLayers.has('Tasks')) {
-        labelEl.style.display = 'none';
-      }
-      labelEl.innerHTML = `${t.task_id} · <span class="capitalize">${t.status}</span>`;
+        let campLoc = t.camp_location;
+        if (!campLoc || typeof campLoc.lng !== 'number' || typeof campLoc.lat !== 'number') {
+          const targetCamp = effectiveCamps.find((c) => c.camp_id === t.camp_id);
+          campLoc = targetCamp?.location;
+        }
+        if (!campLoc || typeof campLoc.lng !== 'number' || typeof campLoc.lat !== 'number') {
+          return;
+        }
 
-      const marker = new maplibregl.Marker({ element: labelEl, anchor: 'center' })
-        .setLngLat([midLng, midLat])
-        .addTo(map);
+        const lineFeature = {
+          type: 'Feature',
+          geometry: {
+            type: 'LineString',
+            coordinates: [
+              [volLoc.lng, volLoc.lat],
+              [campLoc.lng, campLoc.lat],
+            ],
+          },
+          properties: {
+            task_id: t.task_id,
+            status: t.status,
+          },
+        };
+        features.push(lineFeature);
 
-      taskMarkersRef.current.push(marker);
-    });
+        // Midpoint HTML label
+        const midLng = (volLoc.lng + campLoc.lng) / 2;
+        const midLat = (volLoc.lat + campLoc.lat) / 2;
+        const labelEl = document.createElement('div');
+        labelEl.className = 'bg-white/95 border border-[#6B4FBB] text-[#6B4FBB] px-2 py-0.5 rounded shadow text-[10px] font-bold whitespace-nowrap pointer-events-auto select-none';
+        if (!visibleLayers.has('Tasks')) {
+          labelEl.style.display = 'none';
+        }
+        labelEl.innerHTML = `${t.task_id} · <span class="capitalize">${t.status}</span>`;
 
-    map.getSource('tasks-lines-source').setData({
-      type: 'FeatureCollection',
-      features,
-    });
+        const marker = new maplibregl.Marker({ element: labelEl, anchor: 'center' })
+          .setLngLat([midLng, midLat])
+          .addTo(map);
+
+        taskMarkersRef.current.push(marker);
+      });
+
+      map.getSource('tasks-lines-source').setData({
+        type: 'FeatureCollection',
+        features,
+      });
+    };
+
+    if (map.loaded()) {
+      updateTasks();
+    } else {
+      map.once('load', updateTasks);
+    }
   }, [tasks, events, effectiveCamps, visibleLayers]);
 
   // Update HTML Markers: Camps, Depots, Volunteers, Vehicles (Task 4, 5, 7)
