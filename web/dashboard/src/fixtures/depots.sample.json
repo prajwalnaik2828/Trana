@@ -1,0 +1,66 @@
+{
+  "as_of": "2026-11-20T10:04:30Z",
+  "state_version": "sv-0042",
+  "depots": [
+    {
+      "depot_id": "depot-1",
+      "name": "Depot 1",
+      "location": {
+        "lat": 12.905,
+        "lng": 74.845
+      },
+      "stock": {
+        "water": {
+          "quantity": 20000,
+          "unit": "person_days",
+          "days_left": null
+        },
+        "food": {
+          "quantity": 24000,
+          "unit": "person_days",
+          "days_left": null
+        },
+        "medicine": {
+          "quantity": 80,
+          "unit": "kits",
+          "days_left": null
+        },
+        "blankets": {
+          "quantity": 4000,
+          "unit": "pieces",
+          "days_left": null
+        }
+      }
+    },
+    {
+      "depot_id": "depot-2",
+      "name": "Depot 2",
+      "location": {
+        "lat": 12.945,
+        "lng": 74.87
+      },
+      "stock": {
+        "water": {
+          "quantity": 6000,
+          "unit": "person_days",
+          "days_left": null
+        },
+        "food": {
+          "quantity": 7000,
+          "unit": "person_days",
+          "days_left": null
+        },
+        "medicine": {
+          "quantity": 25,
+          "unit": "kits",
+          "days_left": null
+        },
+        "blankets": {
+          "quantity": 1200,
+          "unit": "pieces",
+          "days_left": null
+        }
+      }
+    }
+  ]
+}
