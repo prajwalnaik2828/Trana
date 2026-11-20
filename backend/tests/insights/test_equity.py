@@ -184,3 +184,13 @@ def test_decision_log_ordering_and_missing_reasons():
     assert log[1]["plan_id"] == "plan-0001"
     assert log[1]["reasons"] == ["Urgent need"]
 
+
+if __name__ == "__main__":
+    test_hand_computed_example()
+    test_edge_case_no_priority_camps()
+    test_edge_case_no_need()
+    test_baseline_gives_lower_coverage_than_trana()
+    test_decision_log_ordering_and_missing_reasons()
+    print("test_equity.py: 5/5 tests passed")
+
+

@@ -191,6 +191,15 @@ def test_api_report_pdf():
         pdf_bytes = res.body
         assert pdf_bytes.startswith(b"%PDF")
         assert len(pdf_bytes) > 500
+
+        # Verify SIMULATED DATA label is present in the rendered PDF stream
+        import zlib
+        from reportlab.pdfbase.pdfutils import asciiBase85Decode
+        start = pdf_bytes.find(b'stream\n') + len(b'stream\n')
+        end = pdf_bytes.find(b'~>', start) + 2
+        decomp = zlib.decompress(asciiBase85Decode(pdf_bytes[start:end])).decode('latin1')
+        assert 'SIMULATED DATA: demo scenario' in decomp
+        assert 'TRANA Situation Report' in decomp
     finally:
         mp.undo()
 
@@ -208,4 +217,13 @@ def test_api_report_invalid_format_returns_422():
     assert res_none.status_code == 422
     body_none = json.loads(res_none.body.decode("utf-8"))
     assert body_none["error"] == "validation_error"
+
+
+if __name__ == "__main__":
+    test_api_insights_response_keys()
+    test_api_report_csv()
+    test_api_report_pdf()
+    test_api_report_invalid_format_returns_422()
+    print("test_report.py: 4/4 tests passed (including PDF stream verification)")
+
 
