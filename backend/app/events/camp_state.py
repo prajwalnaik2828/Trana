@@ -9,6 +9,7 @@ import json
 from typing import Any, Callable
 
 from app.events.models import observation_time, parse_time, to_iso_z
+from app.priority.engine import compute_priority
 from app.trust.confidence import band_for, compute_confidences
 from app.trust.silence import is_silent, silence_reference_time
 
@@ -365,10 +366,9 @@ def camp_state(events: list[dict], now: datetime | None = None) -> dict:
             "priority": {
                 "tier": "low",
                 "score": 0,
-                "reasons": ["priority engine not built yet"],  # TODO(decision)
+                "reasons": [],
             },
         }
-        camps_list.append(camp_obj)
 
         internal[camp_id] = {
             "last_delivery_at": (
@@ -379,6 +379,9 @@ def camp_state(events: list[dict], now: datetime | None = None) -> dict:
             "request_confidence": request_confidence,
             "fact_times": fact_times,
         }
+
+        camp_obj["priority"] = compute_priority(camp_obj, internal[camp_id], now)
+        camps_list.append(camp_obj)
 
     camps_list.sort(key=lambda c: c["camp_id"])
 

@@ -67,11 +67,13 @@ class ConfidenceDict(dict):
             return super().__getitem__(item)
         if isinstance(item, str):
             item = (item,)
-        matches = [v for k, v in self.items() if k[1:] == item or k == item]
-        if len(matches) == 1:
-            return matches[0]
-        if len(matches) > 1:
-            return matches[0]
+        for k, v in self.items():
+            if k == item:
+                return v
+            if isinstance(k, tuple):
+                flat_k = (k[0], *k[1]) if len(k) == 2 and isinstance(k[1], tuple) else k
+                if item == flat_k or (len(k) >= 2 and item == k[1]) or k[1:] == item:
+                    return v
         raise KeyError(item)
 
     def get(self, item: Any, default: Any = None) -> Any:
