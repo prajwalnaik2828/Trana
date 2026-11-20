@@ -124,7 +124,7 @@ export function validateVerification(form = {}) {
 
 /**
  * Builds a task_accepted event envelope.
- * Subject = task.camp_id (SUBJECT_FOR[type] per OpenAPI / Decision 22).
+ * Subject = task.task_id (per OpenAPI / Decision 22 / Person A).
  */
 export function buildAcceptEvent({
   session,
@@ -133,15 +133,15 @@ export function buildAcceptEvent({
   now = Date.now(),
   idGen,
 }) {
-  if (!task || !task.task_id || !task.camp_id) {
-    throw new Error('Task must have task_id and camp_id');
+  if (!task || !task.task_id) {
+    throw new Error('Task must have task_id');
   }
 
   return makeEvent({
     session,
     fix,
     type: 'task_accepted',
-    subject: task.camp_id,
+    subject: task.task_id,
     payload: {
       task_id: task.task_id,
     },

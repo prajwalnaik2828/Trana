@@ -8,7 +8,7 @@ export const URGENT_TYPES = ['verification_report', 'shortage_request'];
 
 // TODO(decision) N1: default subjects for specific types; other types are chosen by the caller
 export const SUBJECT_FOR = {
-  task_accepted: 'camp_id',
+  task_accepted: 'task_id',
   verification_report: 'camp_id',
   volunteer_location: 'user_id',
 };
@@ -46,6 +46,8 @@ export function makeEvent({
       eventSubject = session.user_id;
     } else if (SUBJECT_FOR[type] === 'camp_id') {
       eventSubject = session.camp_id || payload?.camp_id || '';
+    } else if (SUBJECT_FOR[type] === 'task_id') {
+      eventSubject = payload?.task_id || '';
     }
   }
 

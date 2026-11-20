@@ -31,6 +31,19 @@ All test result cells below are intentionally left **blank** for verification on
   1. On iPhone: *Settings* $\to$ *Safari* $\to$ *Advanced* $\to$ enable *Web Inspector*.
   2. Connect iPhone to Mac and open Safari Develop menu.
 
+### 3. Join Codes & Test Identities (Simulated)
+| Join Code | Role | User ID | Camp ID | Display Name (Simulated) | Purpose / Source |
+|---|---|---|---|---|---|
+| `CAMP-A1` | `camp_lead` | `lead-a1` | `camp-a` | Camp Lead A | Opening scenario camp lead |
+| `CAMP-B1` | `camp_lead` | `lead-b1` | `camp-b` | Camp Lead B | Stock report scenario camp lead |
+| `CAMP-C1` | `camp_lead` | `lead-c1` | `camp-c` | Camp Lead C | Opening scenario camp lead |
+| `CAMP-D1` | `camp_lead` | `lead-d1` | `camp-d` | Camp Lead D | Shortage request scenario camp lead |
+| `CAMP-E1` | `camp_lead` | `lead-e1` | `camp-e` | Camp Lead E | Opening scenario camp lead |
+| `VOL-01` | `volunteer` | `vol-01` | `None` | Volunteer 01 | Primary test volunteer (tasks assigned) |
+| `VOL-02` | `volunteer` | `vol-02` | `None` | Volunteer 02 | Secondary volunteer (road observations) |
+| `VOL-03` | `volunteer` | `vol-03` | `None` | Volunteer 03 | Tertiary volunteer |
+| `COORD-01` | `coordinator` | `coord-01` | `None` | Coordinator 01 | Coordinator role (blocked from field join) |
+
 ---
 
 ## (b) Field Verification Test Matrix

@@ -100,7 +100,7 @@ test('buildAcceptEvent: creates valid task_accepted envelope', () => {
   });
 
   assert.equal(event.type, 'task_accepted');
-  assert.equal(event.subject, 'camp-alpha');
+  assert.equal(event.subject, 'task-100');
   assert.equal(event.payload.task_id, 'task-100');
   assert.equal(event.severity, 'info');
   assert.equal(event.source, 'volunteer');

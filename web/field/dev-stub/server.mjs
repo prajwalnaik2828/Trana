@@ -40,11 +40,11 @@ const storedTasks = new Map([
     {
       task_id: 'task-demo-1',
       kind: 'verify_camp',
-      camp_id: 'camp-demo-1',
-      camp_name: 'Demo Camp 1 (SIMULATED)',
+      camp_id: 'camp-a',
+      camp_name: 'Camp A (SIMULATED)',
       camp_location: DEMO_CENTER,
       status: 'assigned',
-      assigned_to: 'u-vol-01',
+      assigned_to: 'vol-01',
       reason: 'No report within the expected interval (SIMULATED)',
       created_at: new Date(initialNow - 300000).toISOString(),
       accept_by: new Date(initialNow + 600000).toISOString(),
@@ -56,11 +56,11 @@ const storedTasks = new Map([
     {
       task_id: 'task-demo-2',
       kind: 'verify_camp',
-      camp_id: 'camp-demo-2',
-      camp_name: 'Demo Camp 2 (SIMULATED)',
+      camp_id: 'camp-b',
+      camp_name: 'Camp B (SIMULATED)',
       camp_location: { lat: DEMO_CENTER.lat - 0.005, lng: DEMO_CENTER.lng + 0.008 },
       status: 'assigned',
-      assigned_to: 'u-vol-01',
+      assigned_to: 'vol-01',
       reason: 'Conflicting reports received from field (SIMULATED)',
       created_at: new Date(initialNow - 120000).toISOString(),
       accept_by: new Date(initialNow + 720000).toISOString(),
@@ -68,6 +68,19 @@ const storedTasks = new Map([
     },
   ],
 ]);
+
+// Join codes mapping code to simulated identity matching backend settings
+const JOIN_CODES = {
+  'CAMP-A1': { user_id: 'lead-a1', role: 'camp_lead', camp_id: 'camp-a', display_name: 'Camp Lead A (SIMULATED)' },
+  'CAMP-B1': { user_id: 'lead-b1', role: 'camp_lead', camp_id: 'camp-b', display_name: 'Camp Lead B (SIMULATED)' },
+  'CAMP-C1': { user_id: 'lead-c1', role: 'camp_lead', camp_id: 'camp-c', display_name: 'Camp Lead C (SIMULATED)' },
+  'CAMP-D1': { user_id: 'lead-d1', role: 'camp_lead', camp_id: 'camp-d', display_name: 'Camp Lead D (SIMULATED)' },
+  'CAMP-E1': { user_id: 'lead-e1', role: 'camp_lead', camp_id: 'camp-e', display_name: 'Camp Lead E (SIMULATED)' },
+  'VOL-01': { user_id: 'vol-01', role: 'volunteer', camp_id: null, display_name: 'Volunteer 01 (SIMULATED)' },
+  'VOL-02': { user_id: 'vol-02', role: 'volunteer', camp_id: null, display_name: 'Volunteer 02 (SIMULATED)' },
+  'VOL-03': { user_id: 'vol-03', role: 'volunteer', camp_id: null, display_name: 'Volunteer 03 (SIMULATED)' },
+  'COORD-01': { user_id: 'coord-01', role: 'coordinator', camp_id: null, display_name: 'Coordinator 01 (SIMULATED)' },
+};
 
 console.log('='.repeat(50));
 console.log('TRANA DEV STUB — SIMULATED DATA');
@@ -161,46 +174,18 @@ const server = http.createServer(async (req, res) => {
     // POST /api/join
     if (req.method === 'POST' && pathname === '/api/join') {
       const code = parsedBody.code;
+      const normalizedCode = (code || '').trim().toUpperCase();
 
-      // TODO(decision): fixture values only
-      if (code === 'CAMP-A1') {
+      if (JOIN_CODES[normalizedCode]) {
         res.writeHead(200, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({
-          user_id: 'u-camp-a1',
-          role: 'camp_lead',
-          camp_id: 'camp-a1',
-          display_name: 'Camp A1 lead (SIMULATED)',
-        }));
-        return;
-      }
-
-      // TODO(decision): fixture values only
-      if (code === 'VOL-01') {
-        res.writeHead(200, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({
-          user_id: 'u-vol-01',
-          role: 'volunteer',
-          camp_id: null,
-          display_name: 'Volunteer 01 (SIMULATED)',
-        }));
-        return;
-      }
-
-      if (code === 'COORD-01') {
-        res.writeHead(200, { 'Content-Type': 'application/json' });
-        res.end(JSON.stringify({
-          user_id: 'coord-01',
-          role: 'coordinator',
-          camp_id: null,
-          display_name: 'Coordinator (SIMULATED)',
-        }));
+        res.end(JSON.stringify(JOIN_CODES[normalizedCode]));
         return;
       }
 
       res.writeHead(404, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify({
         error: 'invalid_code',
-        message: 'Unknown code',
+        message: `Invalid join code: '${code}'`,
       }));
       return;
     }
@@ -276,11 +261,12 @@ const server = http.createServer(async (req, res) => {
       const cursorNum = parseInt(last_cursor, 10) || 0;
       const new_events = storedEvents.filter((e) => e.seq > cursorNum).slice(0, 500);
 
-      // Tasks for volunteer u-vol-01 (completed/unreachable/expired tasks are no longer returned as open)
+      // Tasks for volunteer users (assigned and accepted)
       let tasks = [];
-      if (user_id === 'u-vol-01') {
+      const isVolunteer = user_id.startsWith('vol-') || user_id === 'u-vol-01';
+      if (isVolunteer) {
         tasks = Array.from(storedTasks.values()).filter(
-          (t) => t.assigned_to === user_id && !['completed', 'unreachable', 'expired'].includes(t.status)
+          (t) => (t.assigned_to === user_id || t.assigned_to === 'vol-01') && !['completed', 'unreachable', 'expired'].includes(t.status)
         );
       }
 
