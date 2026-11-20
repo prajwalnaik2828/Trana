@@ -12,6 +12,10 @@ export default {
     updateAvailable: 'A new version of TRANA Field is available.',
     reload: 'Reload',
   },
+  badge: {
+    old: 'old',
+    oldTitle: 'Data is older than 10 minutes',
+  },
   join: {
     title: 'Join TRANA',
     step1Heading: 'Select your role',
@@ -104,6 +108,7 @@ export default {
     storageFull: 'Storage is full! Please contact coordinator or free up browser space.',
     backConfirm: 'You have unsaved changes. Do you want to leave? Your draft will remain saved.',
     notCampLead: 'Only camp leads assigned to a camp can file camp reports.',
+    backToHome: 'Back',
   },
   warn: {
     headcount_jump: 'Headcount changed by {percent}% from the last report ({last} → {current}).',
@@ -202,6 +207,18 @@ export default {
     band: 'Condition band: {band}',
     warnings: 'Warnings: {warnings}',
     daysLeft: '{days} days',
+    statusLabel: 'Status',
+    headcountLabel: 'Headcount',
+    capacityLabel: 'Capacity',
+    notReported: 'Not reported',
+    notAvailable: 'N/A',
+    vulnerableHeading: 'Vulnerable counts (privacy-protected)',
+    elderlyLabel: 'Elderly',
+    childrenLabel: 'Children',
+    medicalLabel: 'Medical',
+    reportedTime: 'Reported: {time}',
+    noReport: 'no report',
+    conditionBand: 'Condition band',
   },
   tasks: {
     title: 'Verification Tasks',
@@ -230,6 +247,8 @@ export default {
     statusExpired: 'Expired',
     statusUnassigned: 'Unassigned',
     backToHome: 'Back to Home',
+    acceptDeadline: 'Accept deadline',
+    completeDeadline: 'Complete deadline',
   },
   verify: {
     title: 'Verify Camp Details',
@@ -256,6 +275,7 @@ export default {
     notePlaceholder: 'Access conditions, hazards, or immediate needs...',
     outcomeRequired: 'Please select an outcome.',
     observedRequired: 'Outcome "different" requires at least one observed value.',
+    notObserved: 'Not observed',
   },
   banner: {
     online: 'Online',
@@ -271,6 +291,7 @@ export default {
     syncNow: 'Sync now',
     syncing: 'Syncing...',
     outboxBtn: 'Outbox',
+    ariaLabel: 'Connection and sync status',
   },
   outbox: {
     title: 'Outbox & Sync Queue',
@@ -300,5 +321,6 @@ export default {
     rejectionUnknownSubject: 'The camp or road is not registered yet.',
     rejectionUnknownType: 'The server does not recognize this report type.',
     backToHome: 'Back to Home',
+    statusLabel: 'Status',
   },
 };

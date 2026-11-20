@@ -316,7 +316,7 @@ export default function CampReport({ session, onBack }) {
           onClick={handleBack}
           className="min-h-[48px] px-3 py-2 text-sky-800 hover:text-sky-950 font-bold flex items-center gap-1 cursor-pointer"
         >
-          ← <span>Back</span>
+          ← <span>{t('report.backToHome')}</span>
         </button>
 
         <div className="text-right">

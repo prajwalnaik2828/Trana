@@ -79,7 +79,7 @@ export default function StatusBanner({ onOpenOutbox }) {
   };
 
   return (
-    <aside aria-label="Connection and sync status" className={`w-full text-xs font-sans px-3 py-2 ${containerClass}`}>
+    <aside aria-label={t('banner.ariaLabel')} className={`w-full text-xs font-sans px-3 py-2 ${containerClass}`}>
       <div className="max-w-md mx-auto flex flex-col gap-1.5">
         {/* Row 1: Connection State & Sync Button */}
         <div className="flex items-center justify-between gap-2">

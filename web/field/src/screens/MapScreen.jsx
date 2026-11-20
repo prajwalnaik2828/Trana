@@ -149,9 +149,9 @@ export default function MapScreen({ session, onBack }) {
             const popup = new maplibregl.Popup({ offset: 15 }).setHTML(`
               <div class="p-2 space-y-1.5 text-xs font-sans">
                 <div class="font-bold text-sm text-gray-900">${camp.name || camp.camp_id}</div>
-                <div class="text-gray-700">Status: <strong class="uppercase">${camp.status}</strong></div>
-                ${camp.headcount !== null && camp.headcount !== undefined ? `<div class="text-gray-700">Headcount: <strong>${camp.headcount}</strong></div>` : ''}
-                <div class="text-[11px] text-gray-500 pt-1 border-t border-gray-100">Reported: ${camp.last_report_at || 'no report'}</div>
+                <div class="text-gray-700">${t('map.statusLabel')}: <strong class="uppercase">${camp.status}</strong></div>
+                ${camp.headcount !== null && camp.headcount !== undefined ? `<div class="text-gray-700">${t('map.headcountLabel')}: <strong>${camp.headcount}</strong></div>` : ''}
+                <div class="text-[11px] text-gray-500 pt-1 border-t border-gray-100">${t('map.reportedTime', { time: camp.last_report_at || t('map.noReport') })}</div>
               </div>
             `);
 
@@ -393,7 +393,7 @@ export default function MapScreen({ session, onBack }) {
                   {/* Status word & plain explanation */}
                   <div className="p-2.5 bg-gray-50 rounded-lg space-y-1">
                     <div className="text-xs font-bold uppercase tracking-wider text-gray-800">
-                      Status: {camp.status}
+                      {t('map.statusLabel')}: {camp.status}
                     </div>
                     <div className="text-xs text-gray-600">
                       {getStatusDesc(camp.status)}
@@ -417,23 +417,23 @@ export default function MapScreen({ session, onBack }) {
                   {/* Headcount & Capacity */}
                   <div className="grid grid-cols-2 gap-2 text-xs text-gray-800 bg-sky-50/50 p-2.5 rounded-lg border border-sky-100">
                     <div>
-                      <span className="text-gray-500 block">Headcount:</span>
-                      <span className="font-bold text-sm">{camp.headcount ?? 'Not reported'}</span>
+                      <span className="text-gray-500 block">{t('map.headcountLabel')}:</span>
+                      <span className="font-bold text-sm">{camp.headcount ?? t('map.notReported')}</span>
                     </div>
                     <div>
-                      <span className="text-gray-500 block">Capacity:</span>
-                      <span className="font-bold text-sm">{camp.capacity ?? 'N/A'}</span>
+                      <span className="text-gray-500 block">{t('map.capacityLabel')}:</span>
+                      <span className="font-bold text-sm">{camp.capacity ?? t('map.notAvailable')}</span>
                     </div>
                   </div>
 
                   {/* Vulnerable Counts (Aggregated counts only per Decision 12) */}
                   {camp.vulnerable && (
                     <div className="text-xs text-gray-700 space-y-1">
-                      <span className="font-bold text-gray-600 block">Vulnerable counts (privacy-protected):</span>
+                      <span className="font-bold text-gray-600 block">{t('map.vulnerableHeading')}:</span>
                       <div className="flex gap-3 text-xs font-medium">
-                        <span>Elderly: <strong>{camp.vulnerable.elderly ?? 0}</strong></span>
-                        <span>Children: <strong>{camp.vulnerable.children ?? 0}</strong></span>
-                        <span>Medical: <strong>{camp.vulnerable.medical ?? 0}</strong></span>
+                        <span>{t('map.elderlyLabel')}: <strong>{camp.vulnerable.elderly ?? 0}</strong></span>
+                        <span>{t('map.childrenLabel')}: <strong>{camp.vulnerable.children ?? 0}</strong></span>
+                        <span>{t('map.medicalLabel')}: <strong>{camp.vulnerable.medical ?? 0}</strong></span>
                       </div>
                     </div>
                   )}
@@ -473,7 +473,7 @@ export default function MapScreen({ session, onBack }) {
                                 {req.urgency}
                               </span>
                               {req.medical_flag && (
-                                <span className="ml-1 text-[11px] font-bold text-rose-700">🚑 Medical</span>
+                                <span className="ml-1 text-[11px] font-bold text-rose-700">🚑 {t('map.medicalLabel')}</span>
                               )}
                             </div>
                             <AsOfBadge iso={req.reported_at} skewMs={clockSkewMs} />
@@ -563,7 +563,7 @@ export default function MapScreen({ session, onBack }) {
 
                   {road.band && (
                     <div className="text-xs text-gray-700">
-                      <span className="font-medium text-gray-500">Condition band:</span>{' '}
+                      <span className="font-medium text-gray-500">{t('map.conditionBand')}:</span>{' '}
                       <span className="font-semibold">{road.band}</span>
                     </div>
                   )}

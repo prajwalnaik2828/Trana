@@ -4,7 +4,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { clearSession } from '../lib/session.js';
-import { t } from '../i18n/index.js';
+import { t, getLang, setLang, subscribeLang } from '../i18n/index.js';
 import { db } from '../db/db.js';
 import { effectiveTaskState } from '../lib/tasks.js';
 
@@ -20,6 +20,9 @@ export default function Home({
   const [guardError, setGuardError] = useState(null);
   const [openTaskCount, setOpenTaskCount] = useState(0);
   const [queuedCount, setQueuedCount] = useState(0);
+  const [currentLang, setCurrentLang] = useState(getLang());
+
+  useEffect(() => subscribeLang(setCurrentLang), []);
 
   // Live count of assigned or accepted tasks for volunteer and queued outbox count
   useEffect(() => {
@@ -210,7 +213,33 @@ export default function Home({
           </div>
         )}
 
-        <div className="pt-4 border-t border-gray-100 flex justify-end">
+        {/* Language Selector */}
+        <div className="pt-4 border-t border-gray-100 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <span className="font-semibold text-gray-600">Language:</span>
+          <div className="flex gap-1.5" role="group" aria-label="Language selector">
+            {[
+              { code: 'en', label: 'English' },
+              { code: 'kn', label: 'ಕನ್ನಡ' },
+              { code: 'hi', label: 'हिन्दी' },
+            ].map(({ code, label }) => (
+              <button
+                key={code}
+                type="button"
+                onClick={() => setLang(code)}
+                aria-pressed={currentLang === code}
+                className={`min-h-[40px] px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                  currentLang === code
+                    ? 'bg-sky-800 text-white shadow-xs'
+                    : 'bg-gray-100 text-gray-700 hover:bg-gray-200 border border-gray-200'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="pt-2 flex justify-end">
           <button
             type="button"
             onClick={handleChangeCode}

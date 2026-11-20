@@ -19,7 +19,7 @@ import { startScheduler, stopScheduler } from './sync/scheduler.js';
 import { startGps, stopGps } from './lib/gps.js';
 import { refreshState, STATE_REFRESH_MS } from './sync/stateRefresh.js';
 import { subscribeStatus } from './sync/status.js';
-import { t } from './i18n/index.js';
+import { t, getLang, subscribeLang } from './i18n/index.js';
 
 export default function App() {
   const isSecure = typeof window !== 'undefined' ? window.isSecureContext : true;
@@ -31,6 +31,10 @@ export default function App() {
   const [updateFunction, setUpdateFunction] = useState(null);
   const [hash, setHash] = useState(() => (typeof window !== 'undefined' ? window.location.hash : ''));
   const storageOk = isStorageAvailable();
+  const [, setCurrentLang] = useState(getLang());
+
+  // Listen to language changes
+  useEffect(() => subscribeLang(setCurrentLang), []);
 
   // PWA Service Worker Registration with prompt
   useEffect(() => {

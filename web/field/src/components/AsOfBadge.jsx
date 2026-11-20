@@ -4,6 +4,7 @@
 
 import React from 'react';
 import { formatAsOf } from '../lib/asOf.js';
+import { t } from '../i18n/index.js';
 
 export default function AsOfBadge({ iso, label, now, skewMs, className = '' }) {
   const { clock, ageText, stale } = formatAsOf(iso, { now, skewMs });
@@ -31,9 +32,9 @@ export default function AsOfBadge({ iso, label, now, skewMs, className = '' }) {
       {stale && (
         <span
           className="px-1 py-0.5 bg-amber-200 text-amber-950 text-[10px] font-bold font-sans uppercase rounded tracking-wider"
-          title="Data is older than 10 minutes"
+          title={t('badge.oldTitle')}
         >
-          old
+          {t('badge.old')}
         </span>
       )}
     </span>

@@ -243,7 +243,7 @@ export default function Tasks({ session, onBack, onOpenVerifyReport }) {
                 <div className="grid grid-cols-1 gap-1 text-xs text-gray-600 bg-sky-50/40 p-2.5 rounded-lg border border-sky-100">
                   {task.accept_by && (
                     <div>
-                      <span className="font-medium text-gray-500">Accept deadline:</span>{' '}
+                      <span className="font-medium text-gray-500">{t('tasks.acceptDeadline')}:</span>{' '}
                       <span className="font-mono font-semibold">
                         {formatDeadlineText(task.accept_by, { skewMs: clockSkewMs })}
                       </span>
@@ -251,7 +251,7 @@ export default function Tasks({ session, onBack, onOpenVerifyReport }) {
                   )}
                   {task.complete_by && (
                     <div>
-                      <span className="font-medium text-gray-500">Complete deadline:</span>{' '}
+                      <span className="font-medium text-gray-500">{t('tasks.completeDeadline')}:</span>{' '}
                       <span className="font-mono font-semibold">
                         {formatDeadlineText(task.complete_by, { skewMs: clockSkewMs })}
                       </span>

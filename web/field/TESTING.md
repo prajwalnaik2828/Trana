@@ -75,3 +75,19 @@ The following limitations reflect the intentional offline-first architecture of 
 3. **Append-Only Event Store (Decision N14)**: Events are immutable. Rejected or failed events remain in the outbox queue and cannot be edited or deleted by the user; only the queue row status can be retried.
 4. **Roads Displayed as List Only (Decision N10)**: Road conditions and hazard bands are presented as a structured list with warnings and timestamps; client-side road geometry vectors are not dynamically rendered over the basemap.
 5. **Privacy Safeguards (Decision 12)**: Aggregated counts only (headcount, elderly, children, medical cases). No personal identifying details, names, or individual records are captured. Demo photos have EXIF metadata stripped.
+
+---
+
+## (d) Languages & Localization Checks (Phase 8)
+
+> **Note to Tester**: Verify each screen across all 3 supported languages (**English**, **ಕನ್ನಡ**, **हिन्दी**) on a physical phone (360px viewport). Ensure proper font rendering, no text truncation or overflow clipping, and leave result cells empty for manual verification.
+
+| ID | Test Scenario | Language | Checks & Verification Steps | Pass / Fail | Phone Model | Date | Notes |
+|---|---|---|---|---|---|---|---|
+| **L1** | **Home Screen & Selector** | English, Kannada, Hindi | 1. Tap language buttons on Home (`English`, `ಕನ್ನಡ`, `हिन्दी`).<br>2. Verify immediate UI update without losing session.<br>3. Inspect role label, action tiles, and change code button. | | | | |
+| **L2** | **Camp Report Form** | English, Kannada, Hindi | 1. Open Camp Report screen.<br>2. Verify section headers (Headcount, Extra Care, Stock, Requests).<br>3. Trigger plausibility warnings modal; check warning text wraps properly. | | | | |
+| **L3** | **Observation Form** | English, Kannada, Hindi | 1. Open Field Observation screen.<br>2. Verify road statuses (`Open`, `Blocked`, `Flooded`, `Unknown`) and water depths.<br>3. Verify photo guidelines, tag chips, and save button. | | | | |
+| **L4** | **Map & Status Tabs** | English, Kannada, Hindi | 1. Open Map & Status screen.<br>2. Switch between Map, Camps, Depots, and Roads tabs.<br>3. Verify badge labels, condition bands, and last-known data timestamps. | | | | |
+| **L5** | **Tasks & Verification** | English, Kannada, Hindi | 1. Open Tasks screen as volunteer.<br>2. Verify accept / complete deadlines.<br>3. Open Verification Report; verify outcome cards (`Confirmed`, `Differs`, `Unreachable`) and observed number steppers. | | | | |
+| **L6** | **Status Banner & Outbox** | English, Kannada, Hindi | 1. Inspect Status Banner in online, offline, and retry states.<br>2. Open Outbox & Sync Queue.<br>3. Verify connection summary, event rows, retry buttons, and rejection explanations. | | | | |
+

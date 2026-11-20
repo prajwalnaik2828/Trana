@@ -324,7 +324,7 @@ export default function VerifyReport({ session, task, onBack, onComplete }) {
                 min={0}
                 max={10000}
                 unit="people"
-                placeholder="Not observed"
+                placeholder={t('verify.notObserved')}
               />
             </div>
 
@@ -339,21 +339,21 @@ export default function VerifyReport({ session, task, onBack, onComplete }) {
                   onChange={(v) => setVulnerable((prev) => ({ ...prev, elderly: v }))}
                   min={0}
                   unit={t('report.elderlyLabel')}
-                  placeholder="Not observed"
+                  placeholder={t('verify.notObserved')}
                 />
                 <Stepper
                   value={vulnerable.children}
                   onChange={(v) => setVulnerable((prev) => ({ ...prev, children: v }))}
                   min={0}
                   unit={t('report.childrenLabel')}
-                  placeholder="Not observed"
+                  placeholder={t('verify.notObserved')}
                 />
                 <Stepper
                   value={vulnerable.medical}
                   onChange={(v) => setVulnerable((prev) => ({ ...prev, medical: v }))}
                   min={0}
                   unit={t('report.medicalLabel')}
-                  placeholder="Not observed"
+                  placeholder={t('verify.notObserved')}
                 />
               </div>
             </div>
@@ -380,7 +380,7 @@ export default function VerifyReport({ session, task, onBack, onComplete }) {
                         onChange={(v) => setStock((prev) => ({ ...prev, [item]: v }))}
                         min={0}
                         unit={getUnitLabel(item)}
-                        placeholder="Not observed"
+                        placeholder={t('verify.notObserved')}
                       />
                     </div>
                   );

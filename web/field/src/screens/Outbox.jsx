@@ -355,7 +355,7 @@ export default function Outbox({ session, onBack }) {
                 </div>
 
                 <div className="flex items-center justify-between text-[11px] text-gray-500">
-                  <span className="capitalize">Status: <strong>{photo.status}</strong></span>
+                  <span className="capitalize">{t('outbox.statusLabel')}: <strong>{photo.status}</strong></span>
                   <span>{t('outbox.attempts', { count: photo.attempts || 0 })}</span>
                 </div>
 
