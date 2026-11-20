@@ -19,6 +19,7 @@ import app.events.store  # noqa: F401
 import app.events.validation  # noqa: F401
 import app.events.camp_state  # noqa: F401
 import app.events.stream  # noqa: F401
+import app.trust.confidence  # noqa: F401
 import app.sync.service  # noqa: F401
 import app.tasks.service  # noqa: F401
 

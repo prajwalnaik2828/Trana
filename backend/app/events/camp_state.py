@@ -9,7 +9,7 @@ import json
 from typing import Any, Callable
 
 from app.events.models import observation_time, parse_time, to_iso_z
-from app.trust.confidence import band_for, fact_confidence_basic
+from app.trust.confidence import band_for, compute_confidences
 
 # Non-pure state decorators registry
 STATE_DECORATORS: list[Callable] = []
@@ -112,6 +112,9 @@ def camp_state(events: list[dict], now: datetime | None = None) -> dict:
                 except Exception:
                     pass
         now = latest_t if latest_t is not None else datetime.now(timezone.utc)
+
+    # Compute confidences for all facts in the event stream
+    confidences = compute_confidences(sorted_events, now)
 
     # 1. Sites: first site_registered per subject defines camp or depot
     camps_meta: dict[str, dict] = {}
@@ -255,38 +258,69 @@ def camp_state(events: list[dict], now: datetime | None = None) -> dict:
         requests_list.sort(key=lambda x: x["item"])
 
         # Confidence: highest among camp's latest active facts (D3), 0.0 if none
-        active_facts: list[dict] = []
+        active_confs: list[float] = []
         obs_times: list[datetime] = []
         fact_times: dict[str, str] = {}
         request_confidence: dict[str, float] = {}
 
         if status_info:
             obs, ev = status_info
-            active_facts.append(ev)
             obs_times.append(obs)
             fact_times["camp_status"] = to_iso_z(obs)
+            cf = confidences.get(("camp_status", camp_id))
+            if cf:
+                active_confs.append(cf["confidence"])
 
         for item, (obs, ev) in items_stock.items():
-            active_facts.append(ev)
             obs_times.append(obs)
             fact_times[f"stock_{item}"] = to_iso_z(obs)
+            cf = confidences.get(("stock_report", camp_id, item))
+            if cf:
+                active_confs.append(cf["confidence"])
 
         for item, (obs, ev) in items_req.items():
-            active_facts.append(ev)
             obs_times.append(obs)
             fact_times[f"request_{item}"] = to_iso_z(obs)
-            req_conf = fact_confidence_basic(ev, now)
-            request_confidence[item] = round(req_conf, 3)
+            cf = confidences.get(("shortage_request", camp_id, item))
+            if cf:
+                active_confs.append(cf["confidence"])
+                request_confidence[item] = round(cf["confidence"], 3)
 
-        if active_facts:
-            conf_scores = [fact_confidence_basic(ev, now) for ev in active_facts]
-            camp_conf = max(conf_scores)
+        if active_confs:
+            camp_conf = max(active_confs)
             last_rep = to_iso_z(max(obs_times))
         else:
             camp_conf = 0.0
             last_rep = None
 
         status_band = band_for(camp_conf)
+
+        # Unreachable rule (Task 5):
+        # if the camp's latest verification_report has outcome "unreachable"
+        # and no later camp-originated fact exists (a non-verification event about the camp with observation time later than that report and verified_by null),
+        # force the camp status to "uncertain" regardless of confidence.
+        vr_events_for_camp = [
+            ev
+            for ev in sorted_events
+            if ev.get("type") == "verification_report"
+            and (
+                ev.get("subject") == camp_id
+                or ev.get("payload", {}).get("camp_id") == camp_id
+            )
+        ]
+        if vr_events_for_camp:
+            latest_vr = max(vr_events_for_camp, key=observation_time)
+            if latest_vr.get("payload", {}).get("outcome") == "unreachable":
+                unreach_time = observation_time(latest_vr)
+                has_later_camp_fact = any(
+                    ev.get("subject") == camp_id
+                    and ev.get("type") in ("camp_status", "stock_report", "shortage_request")
+                    and ev.get("verified_by") is None
+                    and observation_time(ev) > unreach_time
+                    for ev in sorted_events
+                )
+                if not has_later_camp_fact:
+                    status_band = "uncertain"
 
         camp_obj = {
             "camp_id": camp_id,
@@ -351,14 +385,22 @@ def camp_state(events: list[dict], now: datetime | None = None) -> dict:
     roads_list = []
     for road_id, (obs, ev) in road_statuses.items():
         raw_status = ev.get("payload", {}).get("status", "unknown")
-        conf = fact_confidence_basic(ev, now)
-        band = band_for(conf)
+        road_fact = confidences.get(("road_status", road_id))
+        if road_fact:
+            conf = road_fact["confidence"]
+            band = road_fact["band"]
+        else:
+            conf = 0.0
+            band = "uncertain"
+
         warnings = []
         if band == "uncertain":
             reported_status = "unknown"
-            warnings.append("No fresh data: status unknown")
+            warnings.append(f"No fresh data: status unknown (last report: {raw_status})")
         else:
             reported_status = raw_status
+            if band == "unconfirmed" and raw_status in ("blocked", "flooded"):
+                warnings.append(f"Closure not confirmed (confidence {round(conf, 3)})")
 
         roads_list.append(
             {

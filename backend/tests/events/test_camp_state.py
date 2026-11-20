@@ -202,7 +202,7 @@ def test_roads_with_stale_data_show_unknown(make_event):
     road = st["roads"][0]
     assert road["band"] == "uncertain"
     assert road["status"] == "unknown"
-    assert "No fresh data: status unknown" in road["warnings"]
+    assert any("No fresh data: status unknown" in w for w in road["warnings"])
 
 
 def test_freshness_at_one_half_life(make_event, monkeypatch):
