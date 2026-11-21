@@ -10,6 +10,7 @@ from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 from fastapi import APIRouter, Query, Response
 from fastapi.responses import JSONResponse
+from sqlalchemy.orm import Session
 
 from app.insights.baseline import baseline_allocate
 from app.insights.equity import equity_metrics
@@ -19,27 +20,28 @@ from app.insights.report import generate_csv_report, generate_pdf_report
 router = APIRouter()
 
 
-def get_current_state() -> Dict[str, Any]:
-    """Retrieve current state through Person A's accessor.
-
-    Per backend/README.md N4, load_state in app.events.camp_state is Person A's documented accessor.
-    TODO(decision): NEEDS TEAM DECISION 1 - confirm if load_state() is Person A's finalized accessor name.
-    """
+def get_current_state(session: Optional[Session] = None) -> Dict[str, Any]:
+    """Retrieve current state through Person A's accessor."""
     try:
-        from app.events.camp_state import load_state
-        return load_state()
+        from app.events.camp_state import load_state, public_view
+        if isinstance(session, Session):
+            return public_view(load_state(session))
+        from app.db import session_scope
+        with session_scope() as s:
+            return public_view(load_state(s))
     except Exception:
         return {}
 
 
-def get_current_events() -> List[Dict[str, Any]]:
-    """Retrieve append-only events list through Person A's store.
-
-    TODO(decision): Fallback helper until Person A finalizes event store querying.
-    """
+def get_current_events(session: Optional[Session] = None) -> List[Dict[str, Any]]:
+    """Retrieve append-only events list through Person A's store."""
     try:
-        from app.events.store import get_events
-        return get_events()
+        from app.events.store import all_events
+        if isinstance(session, Session):
+            return all_events(session)
+        from app.db import session_scope
+        with session_scope() as s:
+            return all_events(s)
     except Exception:
         return []
 

@@ -5,25 +5,27 @@ Exposes GET /api/routes endpoint returning shortest path geometries,
 travel ETAs, and road condition warnings.
 """
 
-from typing import Any, Dict
-from fastapi import APIRouter, Query
+from typing import Any, Dict, Optional
+from fastapi import APIRouter, Depends, Query
 from fastapi.responses import JSONResponse
 import networkx as nx
+from sqlalchemy.orm import Session
 
+from app.db import get_session, session_scope
 from app.routing.graph import build_routing_graph, get_base_graph
 
 router = APIRouter()
 
 
-def get_current_state() -> Dict[str, Any]:
-    """Retrieve current state from Person A's accessor.
-
-    Per backend/README.md N4, load_state in app.events.camp_state is Person A's documented accessor.
-    TODO(decision): NEEDS TEAM DECISION 1 - confirm if load_state() is Person A's final accessor name.
-    """
+def get_current_state(session: Optional[Session] = None) -> Dict[str, Any]:
+    """Retrieve current state from Person A's accessor."""
     try:
-        from app.events.camp_state import load_state
-        return load_state()
+        from app.events.camp_state import load_state, public_view
+
+        if isinstance(session, Session):
+            return public_view(load_state(session))
+        with session_scope() as s:
+            return public_view(load_state(s))
     except Exception:
         return {}
 
@@ -32,6 +34,7 @@ def get_current_state() -> Dict[str, Any]:
 def get_route(
     from_site: str = Query(..., alias="from", description="Site ID (depot or camp)"),
     to_site: str = Query(..., alias="to", description="Site ID (depot or camp)"),
+    session: Optional[Session] = Depends(get_session),
 ):
     """Calculate the shortest route between two sites taking road closures into account.
 
@@ -78,7 +81,10 @@ def get_route(
         }
 
     # Fetch current State
-    state = get_current_state()
+    try:
+        state = get_current_state(session)
+    except TypeError:
+        state = get_current_state()
     G = build_routing_graph(state)
 
     # Connectivity check

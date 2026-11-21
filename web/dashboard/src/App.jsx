@@ -63,6 +63,7 @@ export default function App() {
       setRefetchSignal((s) => s + 1);
       setPlanUpdateSignal((s) => s + 1);
     } else if (type === 'plan_updated') {
+      setRefetchSignal((s) => s + 1);
       setPlanUpdateSignal((s) => s + 1);
     } else if (type === 'task_updated') {
       setTaskUpdateSignal((s) => s + 1);

@@ -383,6 +383,7 @@ def main():
     parser.add_argument("--opening-only", action="store_true", help="Send opening events only (t_min <= 0.5)")
     parser.add_argument("--check", action="store_true", help="Validate scenario files and exit")
     parser.add_argument("--dump-events", metavar="PATH", help="Dump fully built events to JSON file and exit")
+    parser.add_argument("--reset", action="store_true", help="Reset backend database before replay starts")
     args = parser.parse_args()
 
     scenario_dir = pathlib.Path(__file__).resolve().parent
@@ -438,6 +439,26 @@ def main():
         sys.exit(0)
 
     # Live replay execution
+    if args.reset:
+        print("Resetting database before replay...")
+        try:
+            req = urllib.request.Request(
+                f"{args.base_url.rstrip('/')}/api/dev/reset",
+                data=b"{}",
+                headers={"Content-Type": "application/json"},
+            )
+            with urllib.request.urlopen(req, timeout=3) as resp:
+                print("Database reset successfully via backend endpoint.")
+        except Exception:
+            try:
+                backend_dir = pathlib.Path(__file__).resolve().parent.parent / "backend"
+                if str(backend_dir) not in sys.path:
+                    sys.path.insert(0, str(backend_dir))
+                import reset_db
+                reset_db.reset()
+            except Exception as ex:
+                print(f"Warning: could not reset database: {ex}")
+
     print(f"Joining {args.base_url} with code {JOIN_CODE}...")
     user_id = join(args.base_url)
     print(f"Joined successfully as user_id: {user_id}")

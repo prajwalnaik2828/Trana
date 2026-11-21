@@ -10,26 +10,35 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
+from sqlalchemy.orm import Session
 
 from app.simulate.whatif import simulate_plan
 
 router = APIRouter()
 
 
-def get_current_state() -> Dict[str, Any]:
+def get_current_state(session: Optional[Session] = None) -> Dict[str, Any]:
     """Retrieve current state through Person A's accessor."""
     try:
-        from app.events.camp_state import load_state
-        return load_state()
+        from app.events.camp_state import load_state, public_view
+        if isinstance(session, Session):
+            return public_view(load_state(session))
+        from app.db import session_scope
+        with session_scope() as s:
+            return public_view(load_state(s))
     except Exception:
         return {}
 
 
-def get_current_events() -> List[Dict[str, Any]]:
+def get_current_events(session: Optional[Session] = None) -> List[Dict[str, Any]]:
     """Retrieve append-only events list through Person A's store."""
     try:
-        from app.events.store import get_events
-        return get_events()
+        from app.events.store import all_events
+        if isinstance(session, Session):
+            return all_events(session)
+        from app.db import session_scope
+        with session_scope() as s:
+            return all_events(s)
     except Exception:
         return []
 

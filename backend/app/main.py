@@ -70,7 +70,8 @@ app = FastAPI(title="TRANA API", version="1.0.0", lifespan=lifespan)
 
 # CORS setup
 cors_origins_env = os.getenv(
-    "CORS_ORIGINS", "http://localhost:5173,http://localhost:5174"
+    "CORS_ORIGINS",
+    "http://localhost:5173,http://localhost:5174,http://127.0.0.1:5173,http://127.0.0.1:5174",
 )
 origins = [origin.strip() for origin in cors_origins_env.split(",") if origin.strip()]
 

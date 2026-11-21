@@ -130,3 +130,20 @@ async def stream_events(request: Request) -> StreamingResponse:
             "X-Accel-Buffering": "no",
         },
     )
+
+
+@router.post("/dev/reset")
+def dev_reset():
+    """Reset the database to clean empty state (for demo and simulation restarts)."""
+    from app import db
+    from app.db import Base, engine, init_db
+
+    with engine.begin() as conn:
+        conn.execute(db.text("DROP TRIGGER IF EXISTS abort_event_update;"))
+        conn.execute(db.text("DROP TRIGGER IF EXISTS abort_event_delete;"))
+    Base.metadata.drop_all(bind=engine)
+    init_db()
+
+    broadcaster.publish("state_changed", {"camp_ids": [], "road_ids": [], "reset": True})
+    broadcaster.publish("plan_updated", {"state_version": ""})
+    return {"ok": True, "message": "Database reset successfully"}

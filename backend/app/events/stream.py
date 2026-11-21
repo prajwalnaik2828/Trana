@@ -65,6 +65,7 @@ def on_after_commit(stored_event_outs: list[dict], notifications: list[dict]):
         return
 
     camp_ids: set[str] = set()
+    road_ids: set[str] = set()
     for ev in stored_event_outs:
         broadcaster.publish("event_added", ev)
 
@@ -85,9 +86,16 @@ def on_after_commit(stored_event_outs: list[dict], notifications: list[dict]):
         elif ev_type == "stock_report":
             if subject:
                 camp_ids.add(subject)
+        elif ev_type == "road_status":
+            r_id = payload.get("road_id") or subject
+            if r_id:
+                road_ids.add(r_id)
 
-    if camp_ids:
-        broadcaster.publish("state_changed", {"camp_ids": sorted(camp_ids)})
+    if camp_ids or road_ids:
+        broadcaster.publish("state_changed", {
+            "camp_ids": sorted(camp_ids),
+            "road_ids": sorted(road_ids),
+        })
 
     # Flush notifications
     for n in notifications:

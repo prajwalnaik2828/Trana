@@ -8,7 +8,9 @@ Never hard-code them anywhere else.
 # SHARED (ask the human before editing)
 # ==============================================================================
 
-SCENARIO_MINUTE_SECONDS = 60  # TODO(decision): set once the demo length is known.
+import os
+
+SCENARIO_MINUTE_SECONDS = float(os.getenv("SCENARIO_MINUTE_SECONDS", "35"))  # Default 35s per scenario minute for a clean 2-3 minute demo
 
 # Scenario and timing constants
 
