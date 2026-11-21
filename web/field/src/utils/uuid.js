@@ -1,5 +1,5 @@
-// utils/uuid.js
-// Purpose: Client-side UUID v4 generator for event IDs and photo_ref
+// src/utils/uuid.js
+// Purpose: Re-export UUID generation utilities
 // Owner: Person B
 
-export const generateUuid = () => {};
+export { newId, newId as generateUuid } from '../lib/uuid.js';

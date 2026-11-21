@@ -157,7 +157,44 @@ export async function enqueueMany(events) {
 }
 
 /**
- * Returns pending rows sorted by priority asc, then createdAt asc.
+ * Pure dependency re-ordering for pending outbox rows (Decision N12):
+ * If the batch contains a verification_report row, any pending task_accepted row
+ * for the SAME task_id (priority normal) is moved immediately BEFORE that report.
+ * Preserves all other ordering and avoids duplicates.
+ *
+ * @param {Array<object>} rows
+ * @returns {Array<object>}
+ */
+export function pullForwardDependencies(rows) {
+  if (!Array.isArray(rows) || rows.length <= 1) return [...(rows || [])];
+
+  const result = [...rows];
+  for (let i = 0; i < result.length; i++) {
+    const row = result[i];
+    if (row.event?.type === 'verification_report') {
+      const taskId = row.event?.payload?.task_id;
+      if (taskId) {
+        // Find if there is a pending task_accepted for this taskId later in the array
+        const acceptIdx = result.findIndex(
+          (r, idx) =>
+            idx > i &&
+            r.event?.type === 'task_accepted' &&
+            r.event?.payload?.task_id === taskId
+        );
+        if (acceptIdx !== -1) {
+          const [acceptedRow] = result.splice(acceptIdx, 1);
+          result.splice(i, 0, acceptedRow);
+          i++;
+        }
+      }
+    }
+  }
+  return result;
+}
+
+/**
+ * Returns pending rows sorted by priority asc, then createdAt asc,
+ * with task_accepted pulled forward before its verification_report (Decision N12).
  */
 export async function nextBatch(limit = 50) {
   const pendingRows = await db.outbox
@@ -166,7 +203,8 @@ export async function nextBatch(limit = 50) {
     .toArray();
 
   pendingRows.sort(outboxComparator);
-  return pendingRows.slice(0, limit);
+  const reordered = pullForwardDependencies(pendingRows);
+  return reordered.slice(0, limit);
 }
 
 /**

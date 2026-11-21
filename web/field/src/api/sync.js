@@ -1,5 +1,5 @@
-// api/sync.js
-// Purpose: Batch sync client for POST /api/sync with retry logic, cursor handling, and priority queue
+// src/api/sync.js
+// Purpose: Re-export sync client methods
 // Owner: Person B
 
-export const syncClient = {};
+export { syncOnce } from '../sync/syncClient.js';
