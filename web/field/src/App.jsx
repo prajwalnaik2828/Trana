@@ -308,6 +308,12 @@ export default function App() {
           <MapScreen
             session={session}
             onBack={() => setScreen('home')}
+            onOpenVerifyReport={(task) => {
+              setSelectedTask(task);
+              setScreen('verify_report');
+            }}
+            onOpenCampReport={() => setScreen('camp_report')}
+            onOpenTasks={() => setScreen('tasks')}
           />
         )}
 

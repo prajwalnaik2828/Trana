@@ -6,8 +6,8 @@ import http from 'node:http';
 
 const STUB_PORT = 8010;
 
-// TODO(decision): central Bengaluru placeholder until Person C shares the demo area
-export const DEMO_CENTER = { lat: 12.9716, lng: 77.5946 };
+// Mangaluru coordinates matching mangaluru.pmtiles
+export const DEMO_CENTER = { lat: 12.8718, lng: 74.9327 };
 
 const VALID_EVENT_TYPES = new Set([
   'site_registered',
