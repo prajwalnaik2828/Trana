@@ -10,7 +10,7 @@ Never hard-code them anywhere else.
 
 import os
 
-SCENARIO_MINUTE_SECONDS = float(os.getenv("SCENARIO_MINUTE_SECONDS", "35"))  # Default 35s per scenario minute for a clean 2-3 minute demo
+SCENARIO_MINUTE_SECONDS = float(os.getenv("SCENARIO_MINUTE_SECONDS", "20"))  # 20s per scenario minute -> full 8-minute replay takes ~2.5 - 3 minutes
 
 # Scenario and timing constants
 
