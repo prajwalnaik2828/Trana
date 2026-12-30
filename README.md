@@ -251,3 +251,9 @@ python scenario\replay.py --check
 ```
 
 For physical smartphone verification (airplane mode queuing, automatic reconnect sync, photo compression, clock skew detection, and multilingual layout checks), see [web/field/TESTING.md](web/field/TESTING.md).
+
+---
+
+## License
+
+This project is licensed under the Apache License 2.0 — see the [LICENSE](LICENSE) file for details.
